@@ -39,7 +39,13 @@ Languages: English, Hindi and Kannada (customer and vendor apps). Mobile apps wi
 3. An ops team member either:
    - **transfers** the lead to a vendor. The vendor's points are deducted **at transfer**, and the cost depends on the service (`services.lead_point_cost`). Or
    - **accepts it in-house** when GizmoCare's own skilled technicians can do the job (no points involved).
-4. Every new lead has a **timer**: the time left for the team to assign it (`leads.assign_deadline_at`).
+4. Every new lead has a **timer**: the time left for the team to assign it (`leads.assign_deadline_at`). Its length comes from the **lead timer setting** at the moment the lead is created. Editing a lead does **not** restart it.
+4a. When the timer runs out, the lead **stays waiting and assignable**. It shows as **Overdue** (red), and the history gets one "Assign timer ran out" entry.
+4b. A lead still waiting **after its booked slot has ended** becomes **EXPIRED** automatically (checked every minute): the customer's time has passed.
+4c. **Booking time rules (India time):** today in a slot that hasn't ended yet, or any day up to 30 days ahead. Service and area must be switched on.
+4d. **A customer is identified by phone number.** A returning caller gets the same customer record; their saved name is kept, and a different name given on the call is noted in the lead's history.
+4e. Only **waiting** leads can be edited or cancelled. Cancelling needs a reason. Every change is in the lead's history.
+4f. **Every staff role** (including ops agents) can add, edit, note and cancel leads. Handling leads is their main job.
 5. A lead goes to **one vendor or in-house, never both** (enforced by a database check).
 6. Center shows a **vendor list in the sidebar**.
 
@@ -109,13 +115,14 @@ apps/
       lib/            ← env, errors, logger, points (ALL point changes), audit, checks, settings, params
       middleware/     ← auth, validate, errorHandler
       modules/<name>/ ← one folder per feature: <name>.routes.ts, <name>.service.ts
-                        (auth, catalog = services/areas/plans, vendors, technicians, staff, settings, dashboard, health)
+                        (auth, catalog = services/areas/plans, vendors, technicians, staff, settings, leads + customers, dashboard, health)
     test/             ← API tests (node:test + supertest) against a separate test database
   center-web/
     app/
       login/          ← public
       (center)/       ← everything behind login; layout.tsx = sidebar + top bar
-    components/       ← Logo, NavLinks, VendorPanel, UserMenu …
+    components/       ← Logo, NavLinks, VendorPanel, UserMenu, RefreshEvery …
+      leads/          ← Countdown (live timer), lead forms, status badge, date/slot formatting
       ui/             ← Dialog, form fields, badges, Card, TableBox, button styles
     lib/api.ts        ← server-side API calls (forwards the login cookie), canEdit()
     lib/client-api.ts ← browser-side send() + useAction() for saves, date/money helpers
@@ -189,6 +196,10 @@ pnpm db:generate                     # after editing schema.ts → new migration
 - **Forms:** pop-ups use `<Dialog>`; fields use the components in `components/ui/form.tsx` (they show field errors from the API by field name). Money inputs are in rupees on screen and converted to paise before sending.
 - **Permissions in the UI:** hide edit buttons when `canEdit(role)` is false and admin-only parts for non-admins. The API still enforces every rule; the UI only avoids showing buttons that would fail.
 - Client hooks that read the URL (`usePathname`, `useSearchParams`) must sit inside `<Suspense>` too (Cache Components rule).
+- **Field errors** from the API are keyed by field path (`phone`, `customer.phone`), so a form field named `customer.phone` shows its own message. List positions are dropped (`serviceIds.0` → `serviceIds`).
+- **Live timers:** use `<Countdown deadline serverNow>`. It corrects for a wrong computer clock using the server time each API list/detail returns as `now`, and renders a placeholder until it mounts (so server and browser HTML match).
+- **Freshness:** until live updates (Step 6), lead screens and the dashboard re-fetch every 20–30 seconds (`router.refresh()` / `<RefreshEvery>`).
+- **Dropdowns for important choices** (service, area) start empty with a "Pick …" option, so nobody saves the first item in the list by mistake.
 - **No business logic in React.** The API decides; the UI shows.
 - Use the shared constants and types from `@gizmocare/shared`. Don't retype them.
 
@@ -281,8 +292,8 @@ A step is finished only when all of these pass:
 |---|---|---|
 | 1 | **Foundation:** monorepo, database schema, staff login, dashboard frame, sidebar vendor list, dashboard counters | ✅ Done (18 Dec 2026) |
 | 2 | **Basic records:** CRUD pages for services and point costs, areas, vendors (with services, areas, technicians, status), in-house technicians, plans, vendor points (recharge/adjust with reason), team members and roles, lead-timer setting | ✅ Done (18 Dec 2026) |
-| 3 | **Lead inbox:** lead list with live countdown, filters, lead detail with history, add a lead from a phone call, expire leads past the timer | Next |
-| 4 | **Assigning:** vendor suggestions (service + area + approved + enough points + ranking), transfer (transaction + points deduction + event), accept in-house (pick a technician), contact unlocks after transfer | |
+| 3 | **Lead inbox:** lead list with live countdown, filters, lead detail with history, add a lead from a phone call, overdue + expiry handling | ✅ Done (18 Dec 2026) |
+| 4 | **Assigning:** vendor suggestions (service + area + approved + enough points + ranking), transfer (transaction + points deduction + event), accept in-house (pick a technician), contact unlocks after transfer | Next |
 | 5 | **Job tracking:** visit → fixed on spot / workshop → delivered; bill with parts, part quality, warranty and visit-charge adjustment; payment (in app / direct) | |
 | 6 | **Finishing:** live updates, timer alerts, flags review, reports, audit view | |
 
@@ -302,6 +313,9 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
 - **Plan payments** are recorded by staff by hand (with a payment note). An online payment gateway (for example Razorpay) comes with the vendor app.
 - **Phone numbers:** any 10-digit number is accepted (saved as +91…). Tighten this to real Indian mobile numbers (starting 6–9) before launch if wanted.
 - **Do recharged points expire with the plan?** Built as yes (they belong to the active plan). Confirm.
+- **What should happen when a lead's assign timer runs out?** Built as: it stays assignable, shows Overdue, and the history notes it. The original plan said "expire". Should overdue leads also alert a manager (Step 6), or be expired after a grace period?
+- Website/app bookings (`source` WEB/APP) will come from the customer apps; for now every lead is typed in by the team.
+- If a returning customer gives a different name, we keep the saved name. Should staff be able to edit customer details (name, email) in Center?
 
 ---
 
@@ -322,6 +336,9 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
 | 18 Dec 2026 | Records are switched off, never deleted, from Center | Keeps history and links (leads, ledger) intact |
 | 18 Dec 2026 | There must always be one active admin; admins can't demote or switch off themselves; switching someone off or changing their role logs them out | Prevents lock-outs and stale permissions |
 | 18 Dec 2026 | API tests with node:test + supertest on a real Postgres test database | Catches real database behaviour (locks, constraints) that mocks would miss |
+| 18 Dec 2026 | Timer running out marks a lead Overdue instead of expiring it; leads expire only when their booked slot ends | Expiring at the timer would silently drop paying customers whose slot is still ahead |
+| 18 Dec 2026 | Customers are matched by phone number | Phone is what the team has on a call; avoids duplicate customers |
+| 18 Dec 2026 | Screens poll every 20–30 s for now | Simple and good enough until live updates in Step 6 |
 
 ---
 
@@ -341,4 +358,14 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
   - Center: Vendors list (filters, search, add), vendor page (details, status actions, services/areas, technicians, points balance and history, plan history), Technicians page, Plans & points page (plans plus point cost and visit charge per service), Settings page (lead rules, areas, team). The sidebar vendor list links to each vendor and uses the low-points setting. Agents see everything read-only.
 - **Tested:** 22 API tests (access, validation, duplicates, status rules, plan rules, recharge/adjust, five parallel spends where only the affordable ones succeed, plan expiry, catalog, team rules, settings). Browser click-through of every form as admin, plus read-only checks as an agent. Fresh database migrate + seed twice. Desktop and phone screenshots. Typecheck, lint and build pass.
 - **Known gaps:** no document upload for vendor verification; plan payments recorded by hand; no audit-log viewer yet (Step 6); the mobile layout still hides the sidebar vendor list.
+
+### Step 3 — Lead inbox (18 Dec 2026)
+
+- **Built:**
+  - API: `POST /leads` (phone bookings: matches a returning customer by phone, starts the timer from settings, checks the booking day/slot in India time and that the service and area are on), `GET /leads` (Waiting / Assigned / Closed / All views with counts, service and area filters, name/phone search, pages of 50, server time for timers), `GET /leads/:id` (details + full history with who did what), `PATCH /leads/:id` (fix details while waiting, records each change), `POST /leads/:id/cancel` (reason required), `POST /leads/:id/notes`, `GET /customers/lookup?phone=`. A background check every minute notes timers that ran out and expires leads whose booked slot has ended.
+  - Center: Leads page (tabs with counts, filters, search, live countdowns, overdue in red, auto-refresh, paging), New lead form (returning-customer lookup by phone, slots that are over today disabled, service and area must be picked), lead page (big countdown, job, customer with tap-to-call, history timeline, add note, edit, cancel, placeholder for Step 4 assigning), dashboard "Most urgent" list.
+  - Validation errors now use field paths (`customer.phone`) so nested form fields show their own message.
+- **Tested:** 16 new API tests (38 total): booking-time rules at fixed clock times (including near midnight India time), creating leads, returning customers, bad input, switched-off areas, list views/filters/search, edit/cancel rules, notes, timer-ended (once) and slot-ended expiry. Browser click-through of every lead action, desktop and phone screenshots, fresh database migrate + seed twice; typecheck, lint and build pass.
+- **Found and fixed during testing:** the Area dropdown defaulted to the first area (a lead got the wrong area), so service and area now start empty; on phones the timer showed below the details, so it now comes first.
+- **Known gaps:** customer details can't be edited in Center yet; no alerts when a timer runs out (Step 6); the sidebar has no waiting-leads count yet.
 

@@ -277,3 +277,129 @@ export type StaffRow = {
   isActive: boolean;
   lastLoginAt: string | null;
 };
+
+/* ================================================================== */
+/* Step 3: leads                                                       */
+/* ================================================================== */
+
+/** Start and end hour (India time) of each booking slot. */
+export const TIME_SLOT_HOURS: Record<TimeSlot, { start: number; end: number }> = {
+  "09-12": { start: 9, end: 12 },
+  "12-15": { start: 12, end: 15 },
+  "15-18": { start: 15, end: 18 },
+  "18-21": { start: 18, end: 21 },
+};
+
+/** How far ahead a customer can book. */
+export const MAX_BOOKING_DAYS_AHEAD = 30;
+
+/** Today's date and the current hour in India time, e.g. { date: "2026-12-18", hour: 16 }. */
+export function indiaNow(now = new Date()): { date: string; hour: number; minute: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), minute: Number(parts.minute) };
+}
+
+export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
+  NEW: "Waiting to assign",
+  TRANSFERRED: "Transferred",
+  IN_HOUSE: "In-house",
+  CANCELLED: "Cancelled",
+  EXPIRED: "Expired",
+};
+export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = { WEB: "Website", APP: "App", PHONE: "Phone call" };
+
+/** Names of lead history events, so the API and the screens agree. */
+export const LEAD_EVENT_TYPES = ["CREATED", "UPDATED", "NOTE", "CANCELLED", "TIMER_ENDED", "EXPIRED", "TRANSFERRED", "IN_HOUSE"] as const;
+export type LeadEventType = (typeof LEAD_EVENT_TYPES)[number];
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
+
+export const leadCreateSchema = z.object({
+  customer: z.object({
+    name: name("Customer name"),
+    phone: phoneSchema,
+    email: optionalEmail,
+  }),
+  serviceId: z.uuid("Pick a service"),
+  areaId: z.uuid("Pick an area"),
+  problemText: z.string().trim().min(5, "Describe the problem in a few words").max(1000),
+  addressLine: z.string().trim().min(5, "Enter the full address").max(500),
+  requestedDate: isoDate,
+  timeSlot: z.enum(TIME_SLOTS, "Pick a time slot"),
+  source: z.enum(LEAD_SOURCES).default("PHONE"),
+});
+export type LeadCreateInput = z.infer<typeof leadCreateSchema>;
+
+/** Fix a lead's details while it is still waiting (customer contact is edited on the customer). */
+export const leadUpdateSchema = leadCreateSchema
+  .pick({ serviceId: true, areaId: true, problemText: true, addressLine: true, requestedDate: true, timeSlot: true })
+  .partial();
+export type LeadUpdateInput = z.infer<typeof leadUpdateSchema>;
+
+export const leadCancelSchema = z.object({ reason: z.string().trim().min(3, "Write a short reason").max(500) });
+export const leadNoteSchema = z.object({ note: z.string().trim().min(1, "Write a note").max(1000) });
+
+export const LEAD_VIEWS = ["waiting", "assigned", "closed", "all"] as const;
+export type LeadView = (typeof LEAD_VIEWS)[number];
+
+export const leadListQuerySchema = z.object({
+  view: z.enum(LEAD_VIEWS).default("waiting"),
+  serviceId: z.uuid().optional(),
+  areaId: z.uuid().optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export type LeadListQuery = z.infer<typeof leadListQuerySchema>;
+export const LEADS_PAGE_SIZE = 50;
+
+export type LeadListItem = {
+  id: string;
+  status: LeadStatus;
+  source: LeadSource;
+  customerName: string;
+  customerPhone: string;
+  serviceCode: ServiceCode;
+  serviceName: string;
+  areaName: string;
+  areaPincode: string;
+  problemText: string;
+  requestedDate: string;
+  timeSlot: TimeSlot;
+  assignDeadlineAt: string;
+  createdAt: string;
+  assignedTo: string | null;
+};
+
+export type LeadEventRow = {
+  id: string;
+  type: LeadEventType;
+  payload: Record<string, unknown>;
+  actorType: "STAFF" | "SYSTEM" | "VENDOR" | "CUSTOMER";
+  actorName: string | null;
+  createdAt: string;
+};
+
+export type LeadDetail = LeadListItem & {
+  customerId: string;
+  customerEmail: string | null;
+  customerLeadCount: number;
+  serviceId: string;
+  areaId: string;
+  addressLine: string;
+  assignedAt: string | null;
+  events: LeadEventRow[];
+};
+
+export type CustomerLookup = { id: string; name: string; phone: string; email: string | null; leadCount: number } | null;

@@ -2,7 +2,7 @@
 
 Repair-services platform for Bengaluru: customers book home repairs for phones, computers, ACs and refrigerators, and GizmoCare matches them with verified vendors or its own technicians.
 
-This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making changes:** it has the business rules, code rules and progress log. **Built so far: Steps 1–2 of GizmoCare Center** (the ops team dashboard): login, the dashboard frame, and pages to manage vendors, points, plans, technicians, areas, the team and lead rules.
+This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making changes:** it has the business rules, code rules and progress log. **Built so far: Steps 1–3 of GizmoCare Center** (the ops team dashboard): login, pages to manage vendors, points, plans, technicians, areas, the team and lead rules, and the lead inbox with live timers.
 
 ## What's inside
 
@@ -107,6 +107,10 @@ pnpm test
 | GET · POST · PATCH | `/areas`, `/plans`, `/technicians` (in-house) | read: staff · edit: admin, ops manager |
 | GET · POST · PATCH | `/staff` · `/staff/:id` · POST `/staff/:id/password` | admin |
 | GET · PATCH | `/settings` | read: staff · edit: admin |
+| GET · POST | `/leads?view=&serviceId=&areaId=&q=&page=` · `/leads` (new lead) | all staff |
+| GET · PATCH | `/leads/:id` (edit while waiting) | all staff |
+| POST | `/leads/:id/cancel` · `/leads/:id/notes` | all staff |
+| GET | `/customers/lookup?phone=` | all staff |
 
 ## Production notes
 
@@ -119,7 +123,7 @@ pnpm test
 
 1. ✅ **Foundation:** repo, database, staff login, dashboard frame with the vendor list
 2. ✅ **Basic records:** manage services and point costs, areas, vendors, in-house technicians, plans, team members
-3. **Lead inbox:** new leads with a countdown timer, adding leads from phone calls
+3. ✅ **Lead inbox:** new leads with a countdown timer, adding leads from phone calls
 4. **Assigning leads:** suggested vendors, transfer (takes points) or accept in-house, contact details unlock after transfer
 5. **Job tracking:** visit, workshop, return, bill with part quality, payment
 6. **Finishing touches:** live updates, timer alerts, reports

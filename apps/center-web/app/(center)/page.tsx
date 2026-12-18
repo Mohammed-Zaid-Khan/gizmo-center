@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+import type { LeadListItem } from "@gizmocare/shared";
+import { Countdown } from "@/components/leads/Countdown";
+import { fmtDay, slotLabel } from "@/components/leads/bits";
+import { RefreshEvery } from "@/components/RefreshEvery";
 import { Icon, ICONS } from "@/components/Icon";
 import { apiGet, getCurrentStaff } from "@/lib/api";
 
@@ -24,21 +29,18 @@ export default function DashboardPage() {
         <SummaryCards />
       </Suspense>
 
-      <section className="rounded-[24px] border border-line bg-white p-8">
-        <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="max-w-[560px]">
-            <h2 className="text-xl font-medium tracking-[-0.3px]">Lead inbox</h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-muted">
-              New repair requests will appear here with a countdown timer. For each lead you’ll see suggested vendors,
-              and you can transfer it (points are taken from the vendor) or take it in-house.
-            </p>
-          </div>
-          <span className="rounded-full bg-tint px-3 py-1.5 text-[13px] text-brand-text">Coming in step 3</span>
+      <section className="rounded-[24px] border border-line bg-white p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-medium tracking-[-0.3px]">Most urgent</h2>
+          <Link href="/leads" className="text-[15px] font-medium text-brand-text no-underline">
+            All waiting leads →
+          </Link>
         </div>
-        <div className="mt-6 rounded-[18px] border border-dashed border-line bg-canvas px-6 py-12 text-center text-[15px] text-muted">
-          No leads yet.
-        </div>
+        <Suspense fallback={<div className="h-[240px] rounded-[18px] bg-card" />}>
+          <UrgentLeads />
+        </Suspense>
       </section>
+      <RefreshEvery ms={20_000} />
     </div>
   );
 }
@@ -103,5 +105,41 @@ function SummarySkeleton() {
         <div key={i} className="h-[150px] rounded-[24px] bg-card" />
       ))}
     </div>
+  );
+}
+
+async function UrgentLeads() {
+  const { leads, now } = await apiGet<{ leads: LeadListItem[]; now: string }>("/leads?view=waiting");
+  if (leads.length === 0) {
+    return (
+      <div className="rounded-[18px] border border-dashed border-line bg-canvas px-6 py-12 text-center text-[15px] text-muted">
+        No leads waiting. New bookings will show up here.
+      </div>
+    );
+  }
+  return (
+    <ul className="flex flex-col divide-y divide-line">
+      {leads.slice(0, 6).map((l) => (
+        <li key={l.id}>
+          <Link href={`/leads/${l.id}`} className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-[12px] px-2 py-3 text-ink no-underline hover:bg-canvas">
+            <span className="w-[130px]">
+              <Countdown deadline={l.assignDeadlineAt} serverNow={now} />
+            </span>
+            <span className="min-w-[160px] flex-1">
+              <span className="block font-medium">{l.serviceName}</span>
+              <span className="block truncate text-[13px] text-muted">{l.problemText}</span>
+            </span>
+            <span className="w-[160px] text-[14px] text-muted">
+              {l.customerName}
+              <span className="block">{l.areaName}</span>
+            </span>
+            <span className="w-[120px] text-[14px] text-muted">
+              {fmtDay(l.requestedDate)}
+              <span className="block">{slotLabel(l.timeSlot)}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

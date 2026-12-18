@@ -13,6 +13,7 @@ import { staffRouter } from "./modules/staff/staff.routes.js";
 import { inHouseTechRouter } from "./modules/technicians/technicians.routes.js";
 import { dashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
+import { customersRouter, leadsRouter } from "./modules/leads/leads.routes.js";
 import { vendorsRouter } from "./modules/vendors/vendors.routes.js";
 
 /**
@@ -49,6 +50,8 @@ export function createApp() {
   app.use("/technicians", inHouseTechRouter);
   app.use("/staff", staffRouter);
   app.use("/settings", settingsRouter);
+  app.use("/leads", leadsRouter);
+  app.use("/customers", customersRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
