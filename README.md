@@ -2,7 +2,7 @@
 
 Repair-services platform for Bengaluru: customers book home repairs for phones, computers, ACs and refrigerators, and GizmoCare matches them with verified vendors or its own technicians.
 
-This repo holds every GizmoCare app. **Built so far: Step 1 of GizmoCare Center** (the ops team dashboard).
+This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making changes:** it has the business rules, code rules and progress log. **Built so far: Step 1 of GizmoCare Center** (the ops team dashboard).
 
 ## What's inside
 
