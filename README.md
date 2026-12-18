@@ -1,0 +1,107 @@
+# GizmoCare
+
+Repair-services platform for Bengaluru: customers book home repairs for phones, computers, ACs and refrigerators, and GizmoCare matches them with verified vendors or its own technicians.
+
+This repo holds every GizmoCare app. **Built so far: Step 1 of GizmoCare Center** (the ops team dashboard).
+
+## What's inside
+
+```
+apps/
+  api/          Express API, shared by every app (port 4000)
+  center-web/   GizmoCare Center, the ops dashboard (Next.js, port 3000)
+packages/
+  shared/       Types, constants and input checks used by both apps
+docker-compose.yml   Local PostgreSQL
+```
+
+Later apps (customer web, vendor web, admin, Expo mobile) will be added under `apps/`.
+
+| Part | Tools |
+|---|---|
+| Frontend | Next.js 16 (App Router), React 19, Tailwind CSS 4, TypeScript |
+| Backend | Node.js, Express 5, TypeScript |
+| Database | PostgreSQL 16, Drizzle ORM |
+| Checks | Zod (same rules on the frontend and the API) |
+| Packages | pnpm workspaces |
+
+## Run it on your computer
+
+You need **Node.js 20+**, **pnpm** (`npm i -g pnpm`) and **Docker** (or your own PostgreSQL).
+
+```bash
+# 1. install everything
+pnpm install
+
+# 2. start PostgreSQL
+docker compose up -d
+
+# 3. settings: copy the examples (then change the admin password in apps/api/.env)
+cp apps/api/.env.example apps/api/.env
+cp apps/center-web/.env.example apps/center-web/.env.local
+
+# 4. create the tables and add starter data
+pnpm db:migrate
+pnpm db:seed
+
+# 5. start the API and the Center together
+pnpm dev
+```
+
+Open **http://localhost:3000** and log in with the `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `apps/api/.env`.
+
+The seed adds the 4 services, 7 Bengaluru areas, 3 plans, 5 vendors and 2 in-house technicians. **Everything marked "Sample", plus the point costs, visit charges and plan prices, is made-up test data.** Change it before launch.
+
+## Useful commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Runs the API and the Center with live reload |
+| `pnpm build` | Production build of both |
+| `pnpm typecheck` | Checks types in every package |
+| `pnpm lint` | Lints the Center |
+| `pnpm db:generate` | After you change `apps/api/src/db/schema.ts`, makes a new migration file |
+| `pnpm db:migrate` | Applies migrations to the database |
+| `pnpm db:seed` | Adds starter data (safe to run more than once) |
+
+## How the pieces fit
+
+- The **browser only talks to the Center** (`localhost:3000`). Calls to `/api/...` are passed on to the Express API by Next.js. So the login cookie belongs to the Center's own address, and you never deal with cross-site cookie problems.
+- **Login** uses a random session token in an `httpOnly` cookie. Only a hash of the token is saved in the database, so a database leak doesn't leak working logins. Logging out deletes the session.
+- **Every API request checks the session.** The Center's `proxy.ts` only does a quick "is there a cookie?" check to send people to the login page faster.
+- **Requests that change data must be JSON.** This blocks a basic cross-site trick where another website submits a form using your cookie.
+- **Login is rate-limited** to 10 tries per 15 minutes per IP.
+
+## Database rules
+
+- IDs are UUIDs. Money is stored in **paise** (₹1 = 100).
+- **Vendor points have no editable balance.** Every plan purchase, recharge or lead transfer adds a row to `points_ledger`, and the balance is the sum of those rows. Mistakes are fixed with an `ADJUSTMENT` row, never by editing a number.
+- **Every lead keeps a history** in `lead_events`: who did what and when.
+- A lead's address and the customer's phone must **never** go to a vendor until the lead is transferred to them (see the comment in `schema.ts`).
+
+## API routes (so far)
+
+| Method | Route | Who |
+|---|---|---|
+| GET | `/health` | anyone (checks the database too) |
+| POST | `/auth/staff/login` | anyone (rate-limited) |
+| POST | `/auth/staff/logout` | logged-in staff |
+| GET | `/auth/staff/me` | logged-in staff |
+| GET | `/vendors?status=&service=&q=` | logged-in staff |
+| GET | `/dashboard/summary` | logged-in staff |
+
+## Production notes
+
+- Set `NODE_ENV=production`: the login cookie then only travels over HTTPS.
+- Put the Center and the API behind HTTPS (for example nginx). The Center's `API_URL` should point at the API's internal address.
+- API: `pnpm --filter @gizmocare/api build`, then `node --env-file=.env dist/db/migrate.js` and `node --env-file=.env dist/server.js`.
+- Center: `pnpm --filter center-web build`, then `pnpm --filter center-web start`.
+
+## Build plan for GizmoCare Center
+
+1. ✅ **Foundation:** repo, database, staff login, dashboard frame with the vendor list
+2. **Basic records:** manage services and point costs, areas, vendors, in-house technicians, plans, team members
+3. **Lead inbox:** new leads with a countdown timer, adding leads from phone calls
+4. **Assigning leads:** suggested vendors, transfer (takes points) or accept in-house, contact details unlock after transfer
+5. **Job tracking:** visit, workshop, return, bill with part quality, payment
+6. **Finishing touches:** live updates, timer alerts, reports

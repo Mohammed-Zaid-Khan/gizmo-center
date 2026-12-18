@@ -1,0 +1,15 @@
+{
+  "name": "gizmocare",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel --filter @gizmocare/api --filter center-web dev",
+    "build": "pnpm --filter @gizmocare/api build && pnpm --filter center-web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter center-web lint",
+    "db:generate": "pnpm --filter @gizmocare/api db:generate",
+    "db:migrate": "pnpm --filter @gizmocare/api db:migrate",
+    "db:seed": "pnpm --filter @gizmocare/api db:seed"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=20" }
+}

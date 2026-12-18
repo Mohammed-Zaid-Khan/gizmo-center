@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* GizmoCare theme: white + orange (same tokens as the website) */
+@theme {
+  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
+
+  --color-ink: #111111;
+  --color-body: #3a3a3a;
+  --color-muted: #5a5a5a;
+  --color-faint: #6b6b70;
+  --color-card: #f5f5f5;
+  --color-line: #e8e8e8;
+  --color-canvas: #fafafa;
+  --color-brand: #fe4f02;
+  --color-brand-light: #ff7a3d;
+  --color-brand-text: #c53d00;
+  --color-tint: #fff3ec;
+  --color-tint-line: #ffd2ba;
+  --color-ok: #1f7a4d;
+  --color-ok-bg: #e7f5ee;
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fff4dc;
+  --color-bad: #b42318;
+  --color-bad-bg: #fdecea;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+/* Orange gradient button */
+.btn-brand {
+  background: linear-gradient(var(--color-brand-light), var(--color-brand));
+  color: var(--color-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px rgba(254, 79, 2, 0.25);
+}
+
+/* Grey "pill" track */
+.pill-track {
+  background: rgba(236, 236, 239, 0.7);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Big light headings with a dark-to-warm-grey fade */
+.heading-grad {
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  background: linear-gradient(#111111, #8c8580);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.panel-orange {
+  background:
+    radial-gradient(circle at 72% 22%, #ffc59e 0%, rgba(255, 197, 158, 0) 42%),
+    radial-gradient(circle at 15% 90%, #e03e00 0%, rgba(224, 62, 0, 0) 50%),
+    linear-gradient(135deg, #ff8a4c, #fe4f02 60%, #e54500);
+}
+
+.field {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: #ffffff;
+}
+.field:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
