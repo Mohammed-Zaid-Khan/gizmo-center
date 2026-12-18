@@ -7,6 +7,10 @@ import { env } from "./lib/env.js";
 import { logger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { areasRouter, plansRouter, servicesRouter } from "./modules/catalog/catalog.routes.js";
+import { settingsRouter } from "./modules/settings/settings.routes.js";
+import { staffRouter } from "./modules/staff/staff.routes.js";
+import { inHouseTechRouter } from "./modules/technicians/technicians.routes.js";
 import { dashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { vendorsRouter } from "./modules/vendors/vendors.routes.js";
@@ -39,6 +43,12 @@ export function createApp() {
   app.use("/auth", authRouter);
   app.use("/vendors", vendorsRouter);
   app.use("/dashboard", dashboardRouter);
+  app.use("/services", servicesRouter);
+  app.use("/areas", areasRouter);
+  app.use("/plans", plansRouter);
+  app.use("/technicians", inHouseTechRouter);
+  app.use("/staff", staffRouter);
+  app.use("/settings", settingsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

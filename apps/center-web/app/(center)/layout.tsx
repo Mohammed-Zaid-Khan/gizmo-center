@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
-import { NavLinks } from "@/components/NavLinks";
+import { NavLinkList, NavLinks } from "@/components/NavLinks";
 import { UserMenu, UserMenuSkeleton } from "@/components/UserMenu";
 import { VendorPanel, VendorPanelSkeleton } from "@/components/VendorPanel";
 
@@ -15,7 +15,9 @@ export default function CenterLayout({ children }: LayoutProps<"/">) {
         <div className="px-1">
           <Logo />
         </div>
-        <NavLinks />
+        <Suspense fallback={<NavLinkList pathname={null} />}>
+          <NavLinks />
+        </Suspense>
         <div className="hidden min-h-0 flex-1 flex-col border-t border-line pt-4 lg:flex">
           <Suspense fallback={<VendorPanelSkeleton />}>
             <VendorPanel />

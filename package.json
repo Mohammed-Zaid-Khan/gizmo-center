@@ -8,8 +8,11 @@
     "lint": "pnpm --filter center-web lint",
     "db:generate": "pnpm --filter @gizmocare/api db:generate",
     "db:migrate": "pnpm --filter @gizmocare/api db:migrate",
-    "db:seed": "pnpm --filter @gizmocare/api db:seed"
+    "db:seed": "pnpm --filter @gizmocare/api db:seed",
+    "test": "pnpm --filter @gizmocare/api test"
   },
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

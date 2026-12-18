@@ -75,3 +75,205 @@ export type ApiError = { error: { code: string; message: string; details?: unkno
 export function formatRupees(paise: number): string {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 }
+
+/* ================================================================== */
+/* Step 2: records (services, areas, vendors, technicians, plans, …)  */
+/* ================================================================== */
+
+const name = (label: string, max = 80) =>
+  z.string().trim().min(2, `${label} needs at least 2 characters`).max(max, `${label} is too long`);
+
+/** Indian mobile number. Accepts "98765 43210", "+91-98765-43210", etc. Saved as "+91XXXXXXXXXX". */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s()-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, ""))
+  .refine((v) => /^\d{10}$/.test(v), "Enter a 10-digit mobile number")
+  .transform((v) => `+91${v}`);
+
+const optionalEmail = z
+  .union([z.literal(""), z.email("Enter a valid email")])
+  .optional()
+  .transform((v) => (v ? v.toLowerCase() : null));
+
+const uuidList = (label: string) => z.array(z.uuid()).min(1, `Pick at least one ${label}`).max(50);
+const paise = (max: number) => z.number().int("Use whole rupees").min(0, "Can't be negative").max(max, "That amount is too high");
+
+export const LEDGER_REASON_LABELS: Record<PointsReason, string> = {
+  PLAN_PURCHASE: "Plan purchase",
+  RECHARGE: "Recharge",
+  LEAD_TRANSFER: "Lead transfer",
+  EXPIRY: "Points expired",
+  ADJUSTMENT: "Adjustment",
+};
+
+export const ROLE_LABELS: Record<StaffRole, string> = { ADMIN: "Admin", OPS_MANAGER: "Ops manager", OPS_AGENT: "Ops agent" };
+export const SERVICE_LABELS: Record<ServiceCode, string> = {
+  MOBILE: "Mobile phones",
+  COMPUTER: "Laptops & computers",
+  AC: "Air conditioners",
+  REFRIGERATOR: "Refrigerators",
+};
+
+/** Roles that can edit records (services, vendors, plans, points, areas, technicians). */
+export const EDITOR_ROLES: StaffRole[] = ["ADMIN", "OPS_MANAGER"];
+
+// ---------- services ----------
+export const serviceUpdateSchema = z
+  .object({
+    name: name("Name"),
+    leadPointCost: z.number().int().min(1, "At least 1 point").max(1000),
+    visitChargePaise: paise(10_000_00),
+    isActive: z.boolean(),
+  })
+  .partial();
+export type ServiceUpdateInput = z.infer<typeof serviceUpdateSchema>;
+
+// ---------- areas ----------
+export const areaCreateSchema = z.object({
+  name: name("Area name"),
+  pincode: z.string().trim().regex(/^\d{6}$/, "Pincode must be 6 digits"),
+  city: name("City").default("Bengaluru"),
+});
+export const areaUpdateSchema = areaCreateSchema.partial().extend({ isActive: z.boolean().optional() });
+export type AreaCreateInput = z.infer<typeof areaCreateSchema>;
+export type AreaUpdateInput = z.infer<typeof areaUpdateSchema>;
+
+// ---------- vendors ----------
+export const vendorCreateSchema = z.object({
+  businessName: name("Business name", 120),
+  ownerName: name("Owner name"),
+  phone: phoneSchema,
+  email: optionalEmail,
+  type: z.enum(VENDOR_TYPES),
+  serviceIds: uuidList("service"),
+  areaIds: uuidList("area"),
+});
+export const vendorUpdateSchema = vendorCreateSchema.partial();
+export type VendorCreateInput = z.infer<typeof vendorCreateSchema>;
+export type VendorUpdateInput = z.infer<typeof vendorUpdateSchema>;
+
+export const vendorStatusSchema = z
+  .object({ status: z.enum(VENDOR_STATUSES), note: z.string().trim().max(500).optional() })
+  .refine((v) => !["SUSPENDED", "REJECTED"].includes(v.status) || (v.note?.length ?? 0) >= 3, {
+    message: "Write a short reason",
+    path: ["note"],
+  });
+export type VendorStatusInput = z.infer<typeof vendorStatusSchema>;
+
+export const technicianCreateSchema = z.object({ name: name("Name"), phone: phoneSchema });
+export const technicianUpdateSchema = technicianCreateSchema.partial().extend({ isActive: z.boolean().optional() });
+export type TechnicianCreateInput = z.infer<typeof technicianCreateSchema>;
+export type TechnicianUpdateInput = z.infer<typeof technicianUpdateSchema>;
+
+// ---------- in-house technicians ----------
+export const inHouseTechCreateSchema = z.object({ name: name("Name"), phone: phoneSchema, serviceIds: uuidList("service") });
+export const inHouseTechUpdateSchema = inHouseTechCreateSchema.partial().extend({ isActive: z.boolean().optional() });
+export type InHouseTechCreateInput = z.infer<typeof inHouseTechCreateSchema>;
+export type InHouseTechUpdateInput = z.infer<typeof inHouseTechUpdateSchema>;
+
+// ---------- plans ----------
+export const planCreateSchema = z.object({
+  name: name("Plan name", 60),
+  pricePaise: paise(10_00_000_00),
+  points: z.number().int().min(1, "At least 1 point").max(100_000),
+  validityDays: z.number().int().min(1, "At least 1 day").max(366, "At most 366 days"),
+});
+export const planUpdateSchema = planCreateSchema.partial().extend({ isActive: z.boolean().optional() });
+export type PlanCreateInput = z.infer<typeof planCreateSchema>;
+export type PlanUpdateInput = z.infer<typeof planUpdateSchema>;
+
+// ---------- points ----------
+export const assignPlanSchema = z.object({ planId: z.uuid("Pick a plan"), note: z.string().trim().max(300).optional() });
+export type AssignPlanInput = z.infer<typeof assignPlanSchema>;
+
+export const pointsChangeSchema = z
+  .object({
+    kind: z.enum(["RECHARGE", "ADJUSTMENT"]),
+    change: z.number().int("Whole points only").min(-100_000).max(100_000).refine((n) => n !== 0, "Can't be 0"),
+    note: z.string().trim().min(3, "Write a short reason").max(300),
+  })
+  .refine((v) => v.kind !== "RECHARGE" || v.change > 0, { message: "A recharge must add points", path: ["change"] });
+export type PointsChangeInput = z.infer<typeof pointsChangeSchema>;
+
+// ---------- team ----------
+export const staffCreateSchema = z.object({
+  name: name("Name"),
+  email: z.email("Enter a valid email").trim().toLowerCase(),
+  phone: phoneSchema.optional(),
+  role: z.enum(STAFF_ROLES),
+  password: z.string().min(10, "Password needs at least 10 characters").max(200),
+});
+export const staffUpdateSchema = z
+  .object({ name: name("Name"), phone: phoneSchema.nullable(), role: z.enum(STAFF_ROLES), isActive: z.boolean() })
+  .partial();
+export const staffPasswordSchema = z.object({ password: z.string().min(10, "Password needs at least 10 characters").max(200) });
+export type StaffCreateInput = z.infer<typeof staffCreateSchema>;
+export type StaffUpdateInput = z.infer<typeof staffUpdateSchema>;
+
+// ---------- settings ----------
+export const settingsSchema = z.object({
+  leadTimerMinutes: z.number().int().min(5, "At least 5 minutes").max(240, "At most 240 minutes"),
+  lowPointsThreshold: z.number().int().min(0).max(10_000),
+});
+export const settingsUpdateSchema = settingsSchema.partial();
+export type AppSettings = z.infer<typeof settingsSchema>;
+export const DEFAULT_SETTINGS: AppSettings = { leadTimerMinutes: 15, lowPointsThreshold: 20 };
+
+/* ---------- response shapes ---------- */
+
+export type ServiceRow = {
+  id: string;
+  code: ServiceCode;
+  name: string;
+  leadPointCost: number;
+  visitChargePaise: number;
+  isActive: boolean;
+};
+export type AreaRow = { id: string; name: string; pincode: string; city: string; isActive: boolean };
+export type PlanRow = { id: string; name: string; pricePaise: number; points: number; validityDays: number; isActive: boolean };
+export type TechnicianRow = { id: string; name: string; phone: string; isActive: boolean };
+export type InHouseTechRow = TechnicianRow & { serviceIds: string[] };
+export type LedgerRow = {
+  id: string;
+  change: number;
+  reason: PointsReason;
+  balanceAfter: number;
+  note: string | null;
+  createdAt: string;
+  createdByName: string | null;
+};
+export type SubscriptionRow = {
+  id: string;
+  planName: string;
+  startsAt: string;
+  endsAt: string;
+  pointsGranted: number;
+  status: SubscriptionStatus;
+};
+export type VendorDetail = {
+  id: string;
+  businessName: string;
+  ownerName: string;
+  phone: string;
+  email: string | null;
+  type: VendorType;
+  status: VendorStatus;
+  createdAt: string;
+  serviceIds: string[];
+  areaIds: string[];
+  technicians: TechnicianRow[];
+  pointsBalance: number;
+  activeSubscription: SubscriptionRow | null;
+  subscriptions: SubscriptionRow[];
+  ledger: LedgerRow[];
+};
+export type StaffRow = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: StaffRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+};

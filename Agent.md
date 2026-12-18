@@ -49,7 +49,10 @@ Languages: English, Hindi and Kannada (customer and vendor apps). Mobile apps wi
 8. **Points expire** when the plan's validity ends.
 9. **No point refunds.** Vendors can **flag** a bad customer or lead for the team to review.
 10. **The points balance is never an editable number.** Every change is a row in `points_ledger` (plan purchase, recharge, lead transfer, expiry, adjustment), and the balance is the sum of those rows. Fix mistakes with an `ADJUSTMENT` row, never by editing or deleting rows. The balance can never go below 0.
-11. Deducting points and assigning the lead happen in **one database transaction**, with the vendor row locked (`SELECT … FOR UPDATE`) so two transfers can't spend the same points.
+11. Deducting points and assigning the lead happen in **one database transaction**, with the vendor row locked (`SELECT … FOR UPDATE`) so two transfers can't spend the same points. **All point changes go through `changePoints()` in `apps/api/src/lib/points.ts`**: never insert into `points_ledger` anywhere else.
+11a. A vendor has **one active plan at a time**, and must be **APPROVED** before a plan can be added. A plan's points are added the moment it is recorded.
+11b. A **recharge** adds points to the active plan (so it is refused when there is no active plan). An **adjustment** (+ or −) can happen anytime. Both need a written reason.
+11c. When a plan ends, a background check (every 5 minutes, `expireSubscriptions()`) marks it `EXPIRED` and removes the remaining points with an `EXPIRY` ledger row.
 
 ### Privacy
 
@@ -80,8 +83,8 @@ Languages: English, Hindi and Kannada (customer and vendor apps). Mobile apps wi
 
 | App | Folder | Status |
 |---|---|---|
-| Express API (shared by all apps) | `apps/api` | In progress |
-| GizmoCare Center (ops dashboard) | `apps/center-web` | In progress: **build first** |
+| Express API (shared by all apps) | `apps/api` | In progress (Steps 1–2 done) |
+| GizmoCare Center (ops dashboard) | `apps/center-web` | In progress: **build first** (Steps 1–2 of 6 done) |
 | Customer web | `apps/customer-web` | Not started |
 | Vendor web | `apps/vendor-web` | Not started |
 | Admin | inside Center or `apps/admin-web` (to decide) | Not started |
@@ -103,15 +106,19 @@ apps/
       app.ts          ← Express setup (security, routes)
       server.ts       ← starts the server
       db/             ← schema.ts, client.ts, migrate.ts, seed.ts
-      lib/            ← env, errors, logger
+      lib/            ← env, errors, logger, points (ALL point changes), audit, checks, settings, params
       middleware/     ← auth, validate, errorHandler
       modules/<name>/ ← one folder per feature: <name>.routes.ts, <name>.service.ts
+                        (auth, catalog = services/areas/plans, vendors, technicians, staff, settings, dashboard, health)
+    test/             ← API tests (node:test + supertest) against a separate test database
   center-web/
     app/
       login/          ← public
       (center)/       ← everything behind login; layout.tsx = sidebar + top bar
-    components/
-    lib/api.ts        ← server-side API calls (forwards the login cookie)
+    components/       ← Logo, NavLinks, VendorPanel, UserMenu …
+      ui/             ← Dialog, form fields, badges, Card, TableBox, button styles
+    lib/api.ts        ← server-side API calls (forwards the login cookie), canEdit()
+    lib/client-api.ts ← browser-side send() + useAction() for saves, date/money helpers
     proxy.ts          ← quick "has a cookie?" redirect to /login
 packages/
   shared/src/index.ts ← constants, Zod schemas and types used by API AND apps
@@ -151,6 +158,7 @@ pnpm install
 docker compose up -d                 # PostgreSQL
 pnpm db:migrate && pnpm db:seed      # tables + starter data
 pnpm dev                             # API :4000 + Center :3000
+pnpm test                            # API tests (needs the gizmocare_test database)
 pnpm typecheck && pnpm lint && pnpm build
 pnpm db:generate                     # after editing schema.ts → new migration in apps/api/drizzle
 ```
@@ -167,13 +175,20 @@ pnpm db:generate                     # after editing schema.ts → new migration
 - **Response shape:** success is `{ <thing>: ... }` (for example `{ vendors: [...] }`). An error is `{ error: { code, message, details? } }`. Messages are plain words a staff member can act on.
 - **Auth:** `requireStaff` on every staff route, then `requireRole(...)` where needed. Roles: `ADMIN`, `OPS_MANAGER`, `OPS_AGENT`.
 - **Anything with money or points uses a transaction.** Write a `lead_events` row for every change to a lead.
+- **Every change made in Center is written to `audit_logs`** with `audit()` (who, what, which record, the change). Never put passwords or customer contact details in it.
+- Validate ids in URLs with `idParam(req)`: a malformed id is a 404, not a database error.
+- Check that referenced ids exist (`assertServicesExist`, `assertAreasExist`) so callers get a clear 400.
+- Prefer switching records **off** (`isActive`, vendor status) over deleting them, so history stays intact.
 - Don't add queues, microservices or caches until a step needs them.
 
 ### Web apps (`apps/center-web`, future apps)
 
 - **The browser only calls its own site.** `/api/*` is passed on to the Express API (`next.config.ts` rewrites), so the login cookie stays on the app's own domain.
 - **Reading data:** in Server Components, use `apiGet()` from `lib/api.ts`. It forwards the cookie and sends people to `/login` on a 401. Put each data-reading component in its own `<Suspense>` with a skeleton fallback, so the page frame shows instantly.
-- **Changing data:** a Client Component calls `fetch("/api/...")` with a JSON body, then `router.refresh()`.
+- **Changing data:** a Client Component uses `useAction()` + `send()` from `lib/client-api.ts`. These show the API's error message and field errors, refresh the page data on success, and send people to `/login` if their session ended.
+- **Forms:** pop-ups use `<Dialog>`; fields use the components in `components/ui/form.tsx` (they show field errors from the API by field name). Money inputs are in rupees on screen and converted to paise before sending.
+- **Permissions in the UI:** hide edit buttons when `canEdit(role)` is false and admin-only parts for non-admins. The API still enforces every rule; the UI only avoids showing buttons that would fail.
+- Client hooks that read the URL (`usePathname`, `useSearchParams`) must sit inside `<Suspense>` too (Cache Components rule).
 - **No business logic in React.** The API decides; the UI shows.
 - Use the shared constants and types from `@gizmocare/shared`. Don't retype them.
 
@@ -188,6 +203,8 @@ pnpm db:generate                     # after editing schema.ts → new migration
 - Use database **checks** for rules that must never break (single assignee, non-negative balance, positive prices).
 - **Migration workflow:** edit `schema.ts` → `pnpm db:generate` → give the file a clear name (for example `0001_vendor_flags.sql`, and update `drizzle/meta/_journal.json` to match) → `pnpm db:migrate` → commit both. **Never edit a migration that has already been applied anywhere.**
 - The seed (`src/db/seed.ts`) must be safe to run twice. Mark sample data with `Sample ·`.
+- Settings live in `app_settings` (one row per key) and are read with `getSettings()`, which fills in defaults from `DEFAULT_SETTINGS` in shared.
+- **Tests** use a separate database (`TEST_DATABASE_URL`, default `gizmocare_test`). The helpers refuse to run unless the database name contains "test", and wipe it at the start of each test file.
 
 ---
 
@@ -249,7 +266,7 @@ Same look as the marketing website.
 
 A step is finished only when all of these pass:
 
-1. `pnpm typecheck`, `pnpm lint` and `pnpm build` pass.
+1. `pnpm test`, `pnpm typecheck`, `pnpm lint` and `pnpm build` pass. New API behaviour gets a test in `apps/api/test/`.
 2. Migrations apply on a fresh database, and the seed runs twice without errors.
 3. Every new API route was tested: success, bad input, not logged in, wrong role.
 4. Money and points changes were tested for the edge cases (not enough points, two transfers at once).
@@ -263,8 +280,8 @@ A step is finished only when all of these pass:
 | Step | What | Status |
 |---|---|---|
 | 1 | **Foundation:** monorepo, database schema, staff login, dashboard frame, sidebar vendor list, dashboard counters | ✅ Done (18 Dec 2026) |
-| 2 | **Basic records:** CRUD pages for services and point costs, areas, vendors (with services, areas, technicians, status), in-house technicians, plans, vendor points (recharge/adjust with reason), team members and roles, lead-timer setting | Next |
-| 3 | **Lead inbox:** lead list with live countdown, filters, lead detail with history, add a lead from a phone call, expire leads past the timer | |
+| 2 | **Basic records:** CRUD pages for services and point costs, areas, vendors (with services, areas, technicians, status), in-house technicians, plans, vendor points (recharge/adjust with reason), team members and roles, lead-timer setting | ✅ Done (18 Dec 2026) |
+| 3 | **Lead inbox:** lead list with live countdown, filters, lead detail with history, add a lead from a phone call, expire leads past the timer | Next |
 | 4 | **Assigning:** vendor suggestions (service + area + approved + enough points + ranking), transfer (transaction + points deduction + event), accept in-house (pick a technician), contact unlocks after transfer | |
 | 5 | **Job tracking:** visit → fixed on spot / workshop → delivered; bill with parts, part quality, warranty and visit-charge adjustment; payment (in app / direct) | |
 | 6 | **Finishing:** live updates, timer alerts, flags review, reports, audit view | |
@@ -280,7 +297,11 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
 - **Lead timer length** (how many minutes ops has to assign).
 - Vendor suggestion **ranking** (distance? rating? points? fairness rotation?).
 - Whether the "up to 3 vendors, first to accept" broadcast still exists alongside the Center flow.
-- Where admin screens live (inside Center by role, or a separate app).
+- Where admin screens live (inside Center by role, or a separate app). *For now, admin features (team, lead rules) are inside Center, shown only to the Admin role.*
+- **Vendor verification documents** (ID, selfie, address proof): there is no upload yet. Staff check them outside the app and then press Approve. Decide where documents are stored (for example S3) before the vendor app.
+- **Plan payments** are recorded by staff by hand (with a payment note). An online payment gateway (for example Razorpay) comes with the vendor app.
+- **Phone numbers:** any 10-digit number is accepted (saved as +91…). Tighten this to real Indian mobile numbers (starting 6–9) before launch if wanted.
+- **Do recharged points expire with the plan?** Built as yes (they belong to the active plan). Confirm.
 
 ---
 
@@ -295,6 +316,12 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
 | 18 Dec 2026 | Kept Next.js `cacheComponents` on, and stream user-specific parts in `<Suspense>` | It becomes the default in the next major Next.js version |
 | 18 Dec 2026 | Points balance = sum of `points_ledger`, never a stored number | Every point can be traced; disputes are easy to check |
 | 18 Dec 2026 | Lead history in `lead_events` | Needed for disputes and accountability |
+| 18 Dec 2026 | One active plan per vendor; recharges top up the active plan; leftover points expire when it ends | Simple, matches "points expire with plan validity" |
+| 18 Dec 2026 | Only approved vendors can get a plan | Avoids taking money from vendors who may be rejected |
+| 18 Dec 2026 | `audit_logs` table for every change made in Center | Ops teams need to see who changed a vendor, plan or setting |
+| 18 Dec 2026 | Records are switched off, never deleted, from Center | Keeps history and links (leads, ledger) intact |
+| 18 Dec 2026 | There must always be one active admin; admins can't demote or switch off themselves; switching someone off or changing their role logs them out | Prevents lock-outs and stale permissions |
+| 18 Dec 2026 | API tests with node:test + supertest on a real Postgres test database | Catches real database behaviour (locks, constraints) that mocks would miss |
 
 ---
 
@@ -305,3 +332,13 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
 - **Built:** repo setup; 16 tables (staff, sessions, services, areas, vendors + their services/areas/technicians, in-house technicians + services, plans, subscriptions, points ledger, customers, leads, lead events); seed with sample data; Express API (`/health`, staff login/logout/me, `/vendors`, `/dashboard/summary`); Center login page, protected frame with sidebar menu and searchable vendor list, top bar with user and logout, dashboard counters, placeholder pages.
 - **Tested:** every API route (including wrong password, bad input, CSRF guard, rate limit, logout, fake cookie); browser flow of login → redirect back → search/filter → menu → logout; desktop and phone screenshots; typecheck, lint and build pass.
 - **Known gaps:** no tests in code yet (add a test setup in Step 2); the favicon is the Next.js default; the mobile layout hides the vendor list.
+
+### Step 2 — Basic records (18 Dec 2026)
+
+- **Built:**
+  - Database: `app_settings` (lead timer, low-points warning) and `audit_logs` (migration `0001_settings_audit`).
+  - API: services (edit point cost, visit charge, on/off), areas (add/edit), plans (add/edit), vendors (add, edit, services, areas, status with reason, technicians), vendor plans and points (add plan, recharge, adjust, with a locked transaction), in-house technicians, team members (admin only: add, edit role, switch off, reset password), settings, and the plan-expiry check.
+  - Center: Vendors list (filters, search, add), vendor page (details, status actions, services/areas, technicians, points balance and history, plan history), Technicians page, Plans & points page (plans plus point cost and visit charge per service), Settings page (lead rules, areas, team). The sidebar vendor list links to each vendor and uses the low-points setting. Agents see everything read-only.
+- **Tested:** 22 API tests (access, validation, duplicates, status rules, plan rules, recharge/adjust, five parallel spends where only the affordable ones succeed, plan expiry, catalog, team rules, settings). Browser click-through of every form as admin, plus read-only checks as an agent. Fresh database migrate + seed twice. Desktop and phone screenshots. Typecheck, lint and build pass.
+- **Known gaps:** no document upload for vendor verification; plan payments recorded by hand; no audit-log viewer yet (Step 6); the mobile layout still hides the sidebar vendor list.
+

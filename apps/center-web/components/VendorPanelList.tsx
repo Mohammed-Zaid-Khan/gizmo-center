@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { ServiceCode, VendorListItem, VendorStatus } from "@gizmocare/shared";
 import { Icon, ICONS } from "./Icon";
@@ -19,10 +21,8 @@ const FILTERS: { id: "ALL" | VendorStatus; label: string }[] = [
   { id: "PENDING", label: "Pending" },
 ];
 
-// Below this many points a vendor can't take most leads. Will come from settings later.
-const LOW_POINTS = 20;
-
-export function VendorPanelList({ vendors }: { vendors: VendorListItem[] }) {
+export function VendorPanelList({ vendors, lowPoints }: { vendors: VendorListItem[]; lowPoints: number }) {
+  const pathname = usePathname();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"ALL" | VendorStatus>("ALL");
 
@@ -73,9 +73,14 @@ export function VendorPanelList({ vendors }: { vendors: VendorListItem[] }) {
       <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1 pb-2">
         {shown.length === 0 && <li className="px-1 py-6 text-center text-sm text-muted">No vendors match.</li>}
         {shown.map((v) => {
-          const low = v.status === "APPROVED" && v.pointsBalance < LOW_POINTS;
+          const low = v.status === "APPROVED" && v.pointsBalance < lowPoints;
           return (
-            <li key={v.id} className="rounded-[14px] border border-line bg-white px-3 py-2.5">
+            <li key={v.id}>
+              <Link
+                href={`/vendors/${v.id}`}
+                aria-current={pathname === `/vendors/${v.id}` ? "page" : undefined}
+                className="block rounded-[14px] border border-line bg-white px-3 py-2.5 text-ink no-underline hover:border-tint-line aria-[current=page]:border-tint-line aria-[current=page]:bg-tint"
+              >
               <div className="flex items-center gap-2">
                 <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[v.status]}`} title={v.status.toLowerCase()} />
                 <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{v.businessName}</span>
@@ -96,6 +101,7 @@ export function VendorPanelList({ vendors }: { vendors: VendorListItem[] }) {
                   </span>
                 )}
               </div>
+              </Link>
             </li>
           );
         })}

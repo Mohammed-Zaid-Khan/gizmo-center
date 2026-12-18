@@ -13,12 +13,17 @@ const LINKS = [
   { href: "/settings", label: "Settings", icon: ICONS.settings },
 ];
 
+/** Highlights the current page. Reads the URL, so the layout wraps it in <Suspense>. */
 export function NavLinks() {
-  const pathname = usePathname();
+  return <NavLinkList pathname={usePathname()} />;
+}
+
+/** The menu itself. With pathname=null (while loading) nothing is highlighted. */
+export function NavLinkList({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Main" className="flex gap-1 overflow-x-auto lg:flex-col">
       {LINKS.map((l) => {
-        const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+        const active = pathname !== null && (l.href === "/" ? pathname === "/" : pathname.startsWith(l.href));
         return (
           <Link
             key={l.href}

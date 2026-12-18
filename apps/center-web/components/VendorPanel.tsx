@@ -1,11 +1,14 @@
-import type { VendorListItem } from "@gizmocare/shared";
+import type { AppSettings, VendorListItem } from "@gizmocare/shared";
 import { apiGet } from "@/lib/api";
 import { VendorPanelList } from "./VendorPanelList";
 
 /** Sidebar vendor list. Loads at request time, so it sits inside <Suspense>. */
 export async function VendorPanel() {
-  const { vendors } = await apiGet<{ vendors: VendorListItem[] }>("/vendors");
-  return <VendorPanelList vendors={vendors} />;
+  const [{ vendors }, { settings }] = await Promise.all([
+    apiGet<{ vendors: VendorListItem[] }>("/vendors"),
+    apiGet<{ settings: AppSettings }>("/settings"),
+  ]);
+  return <VendorPanelList vendors={vendors} lowPoints={settings.lowPointsThreshold} />;
 }
 
 export function VendorPanelSkeleton() {

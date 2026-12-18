@@ -342,6 +342,31 @@ export const leadEvents = pgTable(
   (t) => [index("lead_events_lead_idx").on(t.leadId, t.createdAt)],
 );
 
+/* ---------- settings & audit ---------- */
+
+/** App-wide settings the admin can change (lead timer, low-points warning, …). One row per key. */
+export const appSettings = pgTable("app_settings", {
+  key: text().primaryKey(),
+  value: jsonb().$type<unknown>().notNull(),
+  updatedByStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
+  ...timestamps,
+});
+
+/** Who changed what in Center (vendors, plans, settings, team, …). Append-only. */
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: id(),
+    actorStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
+    entity: text().notNull(),
+    entityId: text(),
+    action: text().notNull(),
+    data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_logs_entity_idx").on(t.entity, t.entityId, t.createdAt)],
+);
+
 /* ---------- relations (for db.query.*) ---------- */
 
 export const staffUsersRelations = relations(staffUsers, ({ many }) => ({ sessions: many(staffSessions) }));

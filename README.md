@@ -2,7 +2,7 @@
 
 Repair-services platform for Bengaluru: customers book home repairs for phones, computers, ACs and refrigerators, and GizmoCare matches them with verified vendors or its own technicians.
 
-This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making changes:** it has the business rules, code rules and progress log. **Built so far: Step 1 of GizmoCare Center** (the ops team dashboard).
+This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making changes:** it has the business rules, code rules and progress log. **Built so far: Steps 1–2 of GizmoCare Center** (the ops team dashboard): login, the dashboard frame, and pages to manage vendors, points, plans, technicians, areas, the team and lead rules.
 
 ## What's inside
 
@@ -52,11 +52,21 @@ Open **http://localhost:3000** and log in with the `SEED_ADMIN_EMAIL` / `SEED_AD
 
 The seed adds the 4 services, 7 Bengaluru areas, 3 plans, 5 vendors and 2 in-house technicians. **Everything marked "Sample", plus the point costs, visit charges and plan prices, is made-up test data.** Change it before launch.
 
+## Tests
+
+The API tests run on a separate database, so your data is never touched. Create it once:
+
+```bash
+docker exec -it gizmocare-postgres createdb -U gizmocare gizmocare_test
+pnpm test
+```
+
 ## Useful commands
 
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Runs the API and the Center with live reload |
+| `pnpm test` | API tests (on a separate `gizmocare_test` database: create it once, see below) |
 | `pnpm build` | Production build of both |
 | `pnpm typecheck` | Checks types in every package |
 | `pnpm lint` | Lints the Center |
@@ -87,8 +97,16 @@ The seed adds the 4 services, 7 Bengaluru areas, 3 plans, 5 vendors and 2 in-hou
 | POST | `/auth/staff/login` | anyone (rate-limited) |
 | POST | `/auth/staff/logout` | logged-in staff |
 | GET | `/auth/staff/me` | logged-in staff |
-| GET | `/vendors?status=&service=&q=` | logged-in staff |
 | GET | `/dashboard/summary` | logged-in staff |
+| GET | `/vendors?status=&service=&q=` · `/vendors/:id` | logged-in staff |
+| POST · PATCH | `/vendors` · `/vendors/:id` | admin, ops manager |
+| POST | `/vendors/:id/status` (approve, suspend, reject, pending) | admin, ops manager |
+| POST · PATCH | `/vendors/:id/technicians` · `/vendors/:id/technicians/:techId` | admin, ops manager |
+| POST | `/vendors/:id/subscriptions` (add plan) · `/vendors/:id/points` (recharge / adjust) | admin, ops manager |
+| GET · PATCH | `/services` · `/services/:id` | read: staff · edit: admin, ops manager |
+| GET · POST · PATCH | `/areas`, `/plans`, `/technicians` (in-house) | read: staff · edit: admin, ops manager |
+| GET · POST · PATCH | `/staff` · `/staff/:id` · POST `/staff/:id/password` | admin |
+| GET · PATCH | `/settings` | read: staff · edit: admin |
 
 ## Production notes
 
@@ -100,7 +118,7 @@ The seed adds the 4 services, 7 Bengaluru areas, 3 plans, 5 vendors and 2 in-hou
 ## Build plan for GizmoCare Center
 
 1. ✅ **Foundation:** repo, database, staff login, dashboard frame with the vendor list
-2. **Basic records:** manage services and point costs, areas, vendors, in-house technicians, plans, team members
+2. ✅ **Basic records:** manage services and point costs, areas, vendors, in-house technicians, plans, team members
 3. **Lead inbox:** new leads with a countdown timer, adding leads from phone calls
 4. **Assigning leads:** suggested vendors, transfer (takes points) or accept in-house, contact details unlock after transfer
 5. **Job tracking:** visit, workshop, return, bill with part quality, payment

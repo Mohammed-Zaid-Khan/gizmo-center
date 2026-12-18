@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { StaffMe } from "@gizmocare/shared";
 
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
@@ -17,6 +17,7 @@ export async function apiGet<T>(path: string): Promise<T> {
     cache: "no-store",
   });
   if (res.status === 401) redirect("/login");
+  if (res.status === 404) notFound();
   if (!res.ok) throw new Error(`API ${path} failed with ${res.status}`);
   return (await res.json()) as T;
 }
@@ -25,4 +26,9 @@ export async function apiGet<T>(path: string): Promise<T> {
 export async function getCurrentStaff(): Promise<StaffMe> {
   const { staff } = await apiGet<{ staff: StaffMe }>("/auth/staff/me");
   return staff;
+}
+
+/** Admins and ops managers can edit records; ops agents can only view. */
+export function canEdit(role: StaffMe["role"]) {
+  return role === "ADMIN" || role === "OPS_MANAGER";
 }

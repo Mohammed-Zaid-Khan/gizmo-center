@@ -7,7 +7,7 @@
  */
 import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
-import type { ServiceCode } from "@gizmocare/shared";
+import { DEFAULT_SETTINGS, type ServiceCode } from "@gizmocare/shared";
 import { env } from "../lib/env.js";
 import { db, pool } from "./client.js";
 import * as s from "./schema.js";
@@ -83,6 +83,10 @@ const IN_HOUSE = [
 async function main() {
   await seedAdmin();
 
+  await db
+    .insert(s.appSettings)
+    .values(Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value })))
+    .onConflictDoNothing();
   await db.insert(s.services).values(SERVICES).onConflictDoNothing();
   await db.insert(s.areas).values(AREAS).onConflictDoNothing();
   const planCount = await db.$count(s.plans);
