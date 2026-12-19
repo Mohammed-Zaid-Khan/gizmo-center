@@ -4,7 +4,7 @@ import express, { type RequestHandler } from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { env } from "./lib/env.js";
-import { logger } from "./lib/logger.js";
+import { logger, safeError, safeRequest } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { areasRouter, plansRouter, servicesRouter } from "./modules/catalog/catalog.routes.js";
@@ -35,7 +35,7 @@ export function createApp() {
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: env.CENTER_WEB_ORIGIN, credentials: true }));
-  app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === "/health" } }));
+  app.use(pinoHttp({ logger, serializers: { req: safeRequest, err: safeError }, autoLogging: { ignore: (req) => req.url === "/health" } }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
   app.use(requireJsonForWrites);

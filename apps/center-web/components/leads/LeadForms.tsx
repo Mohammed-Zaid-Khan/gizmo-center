@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   indiaNow,
   MAX_BOOKING_DAYS_AHEAD,
@@ -60,13 +60,23 @@ export function NewLeadForm({ services, areas, onDone }: { services: ServiceRow[
   const { run, busy, error, fieldErrors } = useAction();
   const [returning, setReturning] = useState<CustomerLookup>(null);
   const [name, setName] = useState("");
+  const filledName = useRef(""); // the name we filled in ourselves, so a corrected number can replace it
+  const latestPhone = useRef("");
 
   async function lookUp(phone: string) {
-    if (phone.replace(/\D/g, "").length < 10) return setReturning(null);
-    const res = await fetch(`/api/customers/lookup?phone=${encodeURIComponent(phone)}`).catch(() => null);
-    const body = res?.ok ? ((await res.json()) as { customer: CustomerLookup }) : null;
-    setReturning(body?.customer ?? null);
-    if (body?.customer && !name) setName(body.customer.name);
+    latestPhone.current = phone;
+    let customer: CustomerLookup = null;
+    if (phone.replace(/\D/g, "").length >= 10) {
+      const res = await fetch(`/api/customers/lookup?phone=${encodeURIComponent(phone)}`).catch(() => null);
+      if (res?.ok) customer = ((await res.json()) as { customer: CustomerLookup }).customer;
+    }
+    if (latestPhone.current !== phone) return; // the number changed while we were looking
+    setReturning(customer);
+    const previous = filledName.current;
+    const next = customer?.name ?? "";
+    filledName.current = next;
+    // never overwrite a name the staff member typed
+    setName((typed) => (!typed || typed === previous ? next : typed));
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {

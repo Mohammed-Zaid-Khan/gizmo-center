@@ -59,6 +59,9 @@ export async function changePoints(
       subscriptionId: input.subscriptionId ?? null,
       createdByStaffId: input.staffId ?? null,
       balanceAfter,
+      // The default now() is when the transaction started. A change that started first but waited for the
+      // lock would then sort before the one it followed, so stamp the row as it is saved.
+      createdAt: sql`clock_timestamp()`,
     })
     .returning();
   return row!;

@@ -339,6 +339,7 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
 | 18 Dec 2026 | Timer running out marks a lead Overdue instead of expiring it; leads expire only when their booked slot ends | Expiring at the timer would silently drop paying customers whose slot is still ahead |
 | 18 Dec 2026 | Customers are matched by phone number | Phone is what the team has on a call; avoids duplicate customers |
 | 18 Dec 2026 | Screens poll every 20–30 s for now | Simple and good enough until live updates in Step 6 |
+| 18 Dec 2026 | Demo account buttons on the login page in development only; demo users are seeded only with `SEED_DEMO_USERS=true` and never in production | Quick local testing without exposing logins on a live site |
 
 ---
 
@@ -358,6 +359,7 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
   - Center: Vendors list (filters, search, add), vendor page (details, status actions, services/areas, technicians, points balance and history, plan history), Technicians page, Plans & points page (plans plus point cost and visit charge per service), Settings page (lead rules, areas, team). The sidebar vendor list links to each vendor and uses the low-points setting. Agents see everything read-only.
 - **Tested:** 22 API tests (access, validation, duplicates, status rules, plan rules, recharge/adjust, five parallel spends where only the affordable ones succeed, plan expiry, catalog, team rules, settings). Browser click-through of every form as admin, plus read-only checks as an agent. Fresh database migrate + seed twice. Desktop and phone screenshots. Typecheck, lint and build pass.
 - **Known gaps:** no document upload for vendor verification; plan payments recorded by hand; no audit-log viewer yet (Step 6); the mobile layout still hides the sidebar vendor list.
+- **Added after Step 2:** one-click demo logins (development only); fixed the migrations folder path on Windows. `pnpm test` still needs a Unix-style shell.
 
 ### Step 3 — Lead inbox (18 Dec 2026)
 
@@ -367,5 +369,7 @@ After Center: vendor web → customer web → admin pieces → mobile apps (orde
   - Validation errors now use field paths (`customer.phone`) so nested form fields show their own message.
 - **Tested:** 16 new API tests (38 total): booking-time rules at fixed clock times (including near midnight India time), creating leads, returning customers, bad input, switched-off areas, list views/filters/search, edit/cancel rules, notes, timer-ended (once) and slot-ended expiry. Browser click-through of every lead action, desktop and phone screenshots, fresh database migrate + seed twice; typecheck, lint and build pass.
 - **Found and fixed during testing:** the Area dropdown defaulted to the first area (a lead got the wrong area), so service and area now start empty; on phones the timer showed below the details, so it now comes first.
+- **Fixed after review:** phone numbers and search terms no longer reach the logs (query strings, Referer and failed-query values are stripped); the New lead form now replaces an auto-filled name when the phone number is corrected.
+- **Fixed (from Step 2):** points history could list simultaneous changes in the wrong order; ledger rows are now timestamped when saved, under the vendor lock.
 - **Known gaps:** customer details can't be edited in Center yet; no alerts when a timer runs out (Step 6); the sidebar has no waiting-leads count yet.
 
