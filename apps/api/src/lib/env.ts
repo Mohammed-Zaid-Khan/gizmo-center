@@ -7,6 +7,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   CENTER_WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   SESSION_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  SEED_DEMO_USERS: z.enum(["true", "false"]).default("false"),
   SEED_ADMIN_NAME: z.string().default("GizmoCare Admin"),
   SEED_ADMIN_EMAIL: z.email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(10, "SEED_ADMIN_PASSWORD must be at least 10 characters").optional(),

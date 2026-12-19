@@ -403,3 +403,10 @@ export type LeadDetail = LeadListItem & {
 };
 
 export type CustomerLookup = { id: string; name: string; phone: string; email: string | null; leadCount: number } | null;
+/** Demo logins for local development only. Seeded when SEED_DEMO_USERS=true; never shown in production. */
+export const DEMO_PASSWORD = "Demo@12345";
+export const DEMO_ACCOUNTS = [
+  { label: "Admin", hint: "Everything", name: "Sample · Demo Admin", email: "demo.admin@gizmocare.local", role: "ADMIN" },
+  { label: "Manager", hint: "Add and edit", name: "Sample · Demo Manager", email: "demo.manager@gizmocare.local", role: "OPS_MANAGER" },
+  { label: "Agent", hint: "View only", name: "Sample · Demo Agent", email: "demo.agent@gizmocare.local", role: "OPS_AGENT" },
+] as const;

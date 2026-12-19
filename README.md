@@ -50,6 +50,8 @@ pnpm dev
 
 Open **http://localhost:3000** and log in with the `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `apps/api/.env`.
 
+**Demo logins (local only):** set `SEED_DEMO_USERS=true` in `apps/api/.env` and run `pnpm db:seed`. In development the login page then has one-click Admin, Manager and Agent buttons. Production builds don't show them.
+
 The seed adds the 4 services, 7 Bengaluru areas, 3 plans, 5 vendors and 2 in-house technicians. **Everything marked "Sample", plus the point costs, visit charges and plan prices, is made-up test data.** Change it before launch.
 
 ## Tests

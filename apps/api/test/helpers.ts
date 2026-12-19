@@ -2,6 +2,7 @@
  * Test helpers. Tests run against TEST_DATABASE_URL (never the dev database):
  * every test file starts from an empty database with fresh migrations and small fixtures.
  */
+import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -24,7 +25,7 @@ export async function resetDatabase() {
   await db.execute(sql`drop schema if exists public cascade`);
   await db.execute(sql`drop schema if exists drizzle cascade`);
   await db.execute(sql`create schema public`);
-  await migrate(db, { migrationsFolder: new URL("../drizzle", import.meta.url).pathname });
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
 
   const hash = bcrypt.hashSync(PASSWORD, 4); // low cost: tests only
   const staff: { name: string; email: string; role: StaffRole }[] = [

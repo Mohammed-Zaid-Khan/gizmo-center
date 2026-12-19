@@ -7,7 +7,7 @@
  */
 import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
-import { DEFAULT_SETTINGS, type ServiceCode } from "@gizmocare/shared";
+import { DEFAULT_SETTINGS, DEMO_ACCOUNTS, DEMO_PASSWORD, type ServiceCode } from "@gizmocare/shared";
 import { env } from "../lib/env.js";
 import { db, pool } from "./client.js";
 import * as s from "./schema.js";
@@ -28,6 +28,17 @@ async function seedAdmin() {
     role: "ADMIN",
   });
   console.log(`• Admin created: ${env.SEED_ADMIN_EMAIL}`);
+}
+
+/** Accounts behind the login page's demo buttons. Opt-in, and never in production. */
+async function seedDemoUsers() {
+  if (env.SEED_DEMO_USERS !== "true" || env.NODE_ENV === "production") return;
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  await db
+    .insert(s.staffUsers)
+    .values(DEMO_ACCOUNTS.map(({ name, email, role }) => ({ name, email, role, passwordHash })))
+    .onConflictDoNothing();
+  console.log("• Demo accounts ready");
 }
 
 // SAMPLE values
@@ -82,6 +93,7 @@ const IN_HOUSE = [
 
 async function main() {
   await seedAdmin();
+  await seedDemoUsers();
 
   await db
     .insert(s.appSettings)

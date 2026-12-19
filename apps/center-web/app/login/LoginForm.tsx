@@ -2,24 +2,30 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { staffLoginSchema } from "@gizmocare/shared";
+import { staffLoginSchema, type DEMO_ACCOUNTS } from "@gizmocare/shared";
 
 /** Only allow going back to a page on this site (blocks ?next=https://evil.com). */
 function safeNext(next: string | null) {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 }
 
-export function LoginForm() {
+type Demo = { accounts: typeof DEMO_ACCOUNTS; password: string };
+
+export function LoginForm({ demo }: { demo?: Demo }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
     const form = new FormData(e.currentTarget);
-    const parsed = staffLoginSchema.safeParse({ email: form.get("email"), password: form.get("password") });
+    void logIn(form.get("email"), form.get("password"));
+  }
+
+  async function logIn(email: unknown, password: unknown) {
+    setError(null);
+    const parsed = staffLoginSchema.safeParse({ email, password });
     if (!parsed.success) {
       setError("Enter a valid email and your password.");
       return;
@@ -72,6 +78,25 @@ export function LoginForm() {
         {busy ? "Logging in…" : "Log in →"}
       </button>
       <p className="text-[13px] text-muted">Forgot your password? Ask your GizmoCare admin to reset it.</p>
+      {demo && (
+        <fieldset className="mt-2 border-t border-line pt-4">
+          <legend className="pr-2 text-[13px] text-muted">Use a demo account</legend>
+          <div className="mt-1 grid grid-cols-3 gap-2">
+            {demo.accounts.map((a) => (
+              <button
+                key={a.email}
+                type="button"
+                disabled={busy}
+                onClick={() => void logIn(a.email, demo.password)}
+                className="cursor-pointer rounded-[12px] border border-line bg-card px-2 py-2.5 text-sm font-medium text-ink hover:border-tint-line hover:bg-tint disabled:cursor-wait disabled:opacity-70"
+              >
+                {a.label}
+                <span className="block text-xs font-normal text-muted">{a.hint}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
     </form>
   );
 }

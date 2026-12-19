@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@gizmocare/shared";
 import { Icon, ICONS } from "@/components/Icon";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Log in" };
 
 export default function LoginPage() {
+  // Decided on the server, so a production build never offers demo logins.
+  const demo = process.env.NODE_ENV === "production" ? undefined : { accounts: DEMO_ACCOUNTS, password: DEMO_PASSWORD };
+
   return (
     <main className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
       <section className="flex items-center justify-center px-6 py-16">
@@ -22,7 +26,7 @@ export default function LoginPage() {
           <p className="mb-8 text-[16px] text-muted">Log in with your GizmoCare team account.</p>
           {/* LoginForm reads ?next= from the URL, so it renders at request time */}
           <Suspense fallback={<div className="h-[260px] rounded-[20px] bg-card" />}>
-            <LoginForm />
+            <LoginForm demo={demo} />
           </Suspense>
         </div>
       </section>
