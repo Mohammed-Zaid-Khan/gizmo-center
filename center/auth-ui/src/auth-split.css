@@ -1,0 +1,664 @@
+/* The logged-out layout shared by Center, the vendor app and the customer website. Plain CSS (no Tailwind needed). */
+
+.gcauth {
+  --gcauth-brand: #fe4f02;
+  --gcauth-brand-light: #ff7a3d;
+  --gcauth-ink: #111111;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  background: #ffffff;
+  color: var(--gcauth-ink);
+}
+.gcauth.is-full {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.gcauth.is-inline {
+  padding: 0;
+}
+
+/* ---------- logo ---------- */
+.gcauth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gcauth-ink);
+  text-decoration: none;
+}
+.gcauth-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 26%;
+  background: linear-gradient(var(--gcauth-brand-light), var(--gcauth-brand));
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(254, 79, 2, 0.35);
+}
+.gcauth-brand-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.gcauth-brand-text small {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+/* ---------- form side: logo + rounded white card ---------- */
+.gcauth-side {
+  position: relative;
+  isolation: isolate;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 88% 6%, rgba(255, 122, 61, 0.16), rgba(255, 122, 61, 0) 42%),
+    radial-gradient(circle at 6% 96%, rgba(254, 79, 2, 0.1), rgba(254, 79, 2, 0) 46%),
+    #fffaf6;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 28px 8px 36px;
+}
+.gcauth-side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(197, 61, 0, 0.16) 1.2px, transparent 1.4px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 30%, #000 100%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 30%, #000 100%);
+  border-radius: inherit;
+}
+.gcauth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  color: #3a3a3a;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.gcauth-back:hover {
+  color: var(--gcauth-brand);
+}
+.gcauth-card-brand {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 20px;
+}
+.gcauth-card-brand .gcauth-brand-text {
+  font-size: 22px;
+}
+/* a thin orange line along the top edge of the card */
+.gcauth-card {
+  position: relative;
+}
+.gcauth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 36px auto;
+  height: 3px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, rgba(255, 122, 61, 0), #ff7a3d, #fe4f02, rgba(254, 79, 2, 0));
+}
+.gcauth-card {
+  width: 100%;
+  max-width: 440px;
+  border: 1px solid #efefef;
+  border-radius: 28px;
+  background: #ffffff;
+  padding: 34px 32px 30px;
+  box-shadow: 0 24px 60px rgba(30, 20, 10, 0.08), 0 2px 8px rgba(30, 20, 10, 0.04);
+  animation: gcauth-up 0.8s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.gcauth-card.is-wide {
+  max-width: 600px;
+}
+.gcauth-title {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 30px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.gcauth-sub {
+  margin: 0 0 24px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #5a5a5a;
+}
+.gcauth-footer {
+  max-width: 440px;
+  text-align: center;
+  font-size: 13px;
+  color: #6b6b70;
+}
+
+/* the forms inside the card: round, soft, with a glowing main button */
+.gcauth-card input.field,
+.gcauth-card select.field {
+  border-radius: 999px;
+  padding-inline: 18px;
+  background: #ffffff;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.gcauth-card textarea.field {
+  border-radius: 20px;
+}
+.gcauth-card .field:focus-visible {
+  outline: none;
+  border-color: var(--gcauth-brand);
+  box-shadow: 0 0 0 4px rgba(254, 79, 2, 0.14);
+}
+.gcauth-card .btn-brand {
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 12px 30px rgba(254, 79, 2, 0.32);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.gcauth-card .btn-brand:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 16px 36px rgba(254, 79, 2, 0.4);
+}
+
+@keyframes gcauth-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- orange panel with the animated cards ---------- */
+.gcauth-panel {
+  position: relative;
+  display: none;
+  overflow: hidden;
+  container-type: size;
+  border-radius: 28px;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 72% 22%, #ffc59e 0%, rgba(255, 197, 158, 0) 42%),
+    radial-gradient(circle at 15% 90%, #e03e00 0%, rgba(224, 62, 0, 0) 50%),
+    linear-gradient(135deg, #ff8a4c, #fe4f02 60%, #e54500);
+}
+.gcauth-orb {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 221, 200, 0.55), rgba(255, 221, 200, 0) 70%);
+  animation: gcauth-drift 11s ease-in-out infinite alternate;
+}
+.gcauth-orb-1 {
+  right: -80px;
+  top: -80px;
+  width: 360px;
+  height: 360px;
+}
+.gcauth-orb-2 {
+  left: -96px;
+  top: 38%;
+  width: 280px;
+  height: 280px;
+  animation-duration: 17s;
+  animation-direction: alternate-reverse;
+}
+@keyframes gcauth-drift {
+  to { transform: translate(-70px, 110px) scale(1.25); }
+}
+.gcauth-panel-in {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(14px, 2.4cqh, 32px);
+  padding: clamp(20px, 4cqh, 48px);
+  animation: gcauth-up 0.7s ease-out both;
+}
+.gcauth-intro {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.4cqh, 16px);
+}
+.gcauth-badge {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.gcauth-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+.gcauth-intro h2 {
+  margin: 0;
+  max-width: 520px;
+  text-wrap: balance;
+  font-size: clamp(24px, 3.8cqh, 40px);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -1px;
+}
+.gcauth-intro p {
+  margin: 0;
+  max-width: 480px;
+  font-size: clamp(13px, 1.7cqh, 16px);
+  line-height: 1.6;
+}
+
+/* service cards: the active one lifts */
+.gcauth-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(8px, 1.6cqh, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gcauth-tile {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2cqh, 12px);
+  border-radius: 20px;
+  background: #ffffff;
+  color: var(--gcauth-ink);
+  padding: clamp(12px, 2cqh, 22px);
+  box-shadow: 0 10px 24px rgba(120, 35, 0, 0.18);
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+.gcauth-tile.is-active {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px rgba(120, 35, 0, 0.32);
+}
+.gcauth-tile-icon {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: #fff3ec;
+  color: var(--gcauth-brand);
+}
+.gcauth-tile-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.gcauth-tile-name {
+  font-size: clamp(14px, 1.9cqh, 17px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.2px;
+}
+.gcauth-tile-text {
+  font-size: clamp(12px, 1.6cqh, 14px);
+  line-height: 1.35;
+  color: #5a5a5a;
+}
+
+.gcauth-tile {
+  animation: gcauth-up 0.7s backwards;
+}
+.gcauth-tile:nth-child(1) { animation-delay: 0.15s; }
+.gcauth-tile:nth-child(2) { animation-delay: 0.3s; }
+.gcauth-tile:nth-child(3) { animation-delay: 0.45s; }
+.gcauth-tile:nth-child(4) { animation-delay: 0.6s; }
+
+/* step cards: they light up one after the other */
+.gcauth-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gcauth-steps li {
+  display: flex;
+}
+.gcauth-step {
+  flex: 1;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  padding: clamp(7px, 1.6cqh, 12px) 12px;
+  text-align: left;
+  font: inherit;
+  transition: background-color 0.25s, color 0.25s, border-color 0.25s;
+}
+.gcauth-step:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.gcauth-step.is-active {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #c53d00;
+}
+.gcauth-step {
+  position: relative;
+  overflow: hidden;
+}
+.gcauth-step.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ff7a3d, #fe4f02);
+  animation: gcauth-fill 2.6s linear both;
+}
+@keyframes gcauth-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+.gcauth-step-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.gcauth-step-text {
+  display: block;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.gcauth-step.is-active .gcauth-step-text {
+  color: #5a5a5a;
+  opacity: 1;
+}
+.gcauth-step:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* ---------- wide screens: form on the left, panel on the right ---------- */
+@media (min-width: 1024px) {
+  .gcauth {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+  }
+  .gcauth-panel {
+    display: block;
+  }
+  .gcauth.is-full .gcauth-panel {
+    position: sticky;
+    top: 12px;
+    height: calc(100dvh - 24px);
+    min-height: 600px;
+  }
+  .gcauth.is-inline .gcauth-panel {
+    height: 720px;
+  }
+  .gcauth-side {
+    padding-block: 24px;
+  }
+  .gcauth.is-full .gcauth-side {
+    min-height: calc(100dvh - 24px);
+  }
+  /* short panel (landscape laptops): icon beside the name so everything still fits */
+  @container (max-height: 700px) {
+    .gcauth-tile { display: grid; grid-template-columns: auto 1fr; align-content: start; align-items: center; column-gap: 10px; }
+    .gcauth-tile-body { display: contents; }
+    .gcauth-tile-text { grid-column: 1 / -1; }
+    .gcauth-tile-icon { width: 32px; height: 32px; border-radius: 10px; }
+  }
+}
+/* narrow screens: the panel sits below the form as a normal card */
+@media (max-width: 1023px) {
+  .gcauth-panel {
+    display: block;
+    height: auto;
+    container-type: normal;
+    min-height: 480px;
+  }
+  .gcauth-panel-in {
+    gap: 20px;
+    padding: 24px;
+  }
+  .gcauth-intro h2 {
+    font-size: 28px;
+  }
+  .gcauth-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .gcauth-card {
+    padding: 26px 20px 24px;
+    border-radius: 24px;
+  }
+  .gcauth-title {
+    font-size: 26px;
+  }
+  .gcauth-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcauth-orb,
+  .gcauth-panel-in,
+  .gcauth-step.is-active::after,
+  .gcauth-card,
+  .gcauth-tile,
+  .gcauth-step {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* narrow screens: the form comes first, the orange panel below it */
+@media (max-width: 1023px) {
+  .gcauth-side {
+    order: -1;
+  }
+}
+
+/* progress line stays full once someone has taken over */
+.gcauth-step.is-still.is-active::after {
+  animation: none;
+  width: 100%;
+}
+
+/* ---------- polish for the form card ---------- */
+.gcauth-card label {
+  font-weight: 500;
+  color: #3a3a3a;
+}
+.gcauth-card input.field:hover:not(:focus-visible),
+.gcauth-card select.field:hover:not(:focus-visible) {
+  border-color: #d9cfc8;
+}
+.gcauth-card .btn-brand:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 16px rgba(254, 79, 2, 0.3);
+}
+/* "Logging in…": keep the colour, show a small spinner instead of a washed-out button */
+.gcauth-card .btn-brand:disabled {
+  opacity: 1;
+  filter: saturate(0.85);
+}
+.gcauth-card .btn-brand:disabled::after {
+  content: "";
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-left: 10px;
+  vertical-align: -2px;
+  border: 2px solid rgba(17, 17, 17, 0.25);
+  border-top-color: #111111;
+  border-radius: 50%;
+  animation: gcauth-spin 0.7s linear infinite;
+}
+@keyframes gcauth-spin {
+  to { transform: rotate(360deg); }
+}
+/* the secondary buttons (Google, demo accounts…) lift a little on hover */
+.gcauth-card button:not(.btn-brand):not(:disabled) {
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.gcauth-card button:not(.btn-brand):not(:disabled):hover {
+  box-shadow: 0 6px 16px rgba(30, 20, 10, 0.08);
+}
+.gcauth-card a {
+  text-underline-offset: 3px;
+}
+.gcauth-card a:hover {
+  text-decoration: underline;
+}
+/* error and notice boxes slide in; errors shake once */
+.gcauth-card [role="alert"],
+.gcauth-card [role="status"] {
+  animation: gcauth-up 0.35s ease-out both;
+}
+.gcauth-card [role="alert"] {
+  animation: gcauth-up 0.35s ease-out both, gcauth-shake 0.4s 0.2s ease-in-out;
+}
+@keyframes gcauth-shake {
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gcauth-card [role="alert"],
+  .gcauth-card [role="status"],
+  .gcauth-card .btn-brand:disabled::after {
+    animation: none;
+  }
+}
+
+/* ---------- compact card: the whole form (and "Continue with Google", "Create account") fits on a laptop screen ---------- */
+.gcauth-side {
+  gap: 14px;
+  padding: 16px 8px;
+}
+.gcauth-card {
+  padding: 22px 28px 20px;
+}
+.gcauth-card-brand {
+  margin-bottom: 12px;
+}
+.gcauth-card-brand .gcauth-mark {
+  width: 38px !important;
+  height: 38px !important;
+}
+.gcauth-card-brand .gcauth-mark svg {
+  width: 38px;
+  height: 38px;
+}
+.gcauth-card-brand .gcauth-brand-text {
+  font-size: 20px;
+}
+.gcauth-title {
+  margin-bottom: 4px;
+  font-size: 26px;
+}
+.gcauth-sub {
+  margin-bottom: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.gcauth-card form {
+  gap: 12px;
+}
+.gcauth-card input.field,
+.gcauth-card select.field {
+  padding-block: 10px;
+}
+.gcauth-card .btn-brand {
+  padding-block: 12px;
+  min-height: 0;
+}
+.gcauth-card form > p {
+  margin: 0;
+}
+@media (max-height: 760px) and (min-width: 1024px) {
+  .gcauth-side {
+    padding-block: 10px;
+    gap: 10px;
+  }
+  .gcauth-card {
+    padding: 16px 26px 14px;
+  }
+  .gcauth-card-brand {
+    margin-bottom: 8px;
+  }
+  .gcauth-card-brand .gcauth-mark,
+  .gcauth-card-brand .gcauth-mark svg {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .gcauth-card-brand .gcauth-brand-text {
+    font-size: 18px;
+  }
+  .gcauth-title {
+    font-size: 23px;
+  }
+  .gcauth-sub {
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+  .gcauth-card form {
+    gap: 9px;
+  }
+  .gcauth-card input.field,
+  .gcauth-card select.field {
+    padding-block: 8px;
+  }
+  .gcauth-card .btn-brand {
+    padding-block: 10px;
+  }
+}
+
+/* "Back to home" lines up with the card, and the customer page's panel fits the window under the site header */
+.gcauth-back {
+  align-self: center;
+  width: 100%;
+  max-width: 440px;
+}
+@media (min-width: 1024px) {
+  .gcauth.is-inline .gcauth-panel {
+    height: clamp(600px, calc(100dvh - 130px), 720px);
+  }
+}
+.gcauth-side:has(.gcauth-card.is-wide) .gcauth-back {
+  max-width: 600px;
+}
+
+/* narrow screens: form at the top, the animated cards right below it (no stretched empty space) */
+@media (max-width: 1023px) {
+  .gcauth {
+    align-content: start;
+  }
+  .gcauth-side {
+    justify-content: flex-start;
+    padding-top: 20px;
+  }
+}
+
+/* very tall windows: keep the two halves a sensible height instead of stretching them */
+.gcauth {
+  align-content: start;
+}
