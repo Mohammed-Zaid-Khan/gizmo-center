@@ -2,9 +2,20 @@ node_modules
 .next
 dist
 .env
-.env.local
+.env.*
+!.env.example
 *.log
 .DS_Store
 coverage
 *.tsbuildinfo
 next-env.d.ts
+.vercel
+uploads
+.test-uploads
+
+# Only the API and the Center website (port 3000) live in this repository.
+# The vendor and customer apps stay on this computer and are never pushed.
+center/vendor-web/
+center/vendor-mobile/
+center/customer-web/
+.vscode/

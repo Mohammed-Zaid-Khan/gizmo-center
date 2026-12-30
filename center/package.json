@@ -3,13 +3,15 @@
   "private": true,
   "scripts": {
     "dev": "pnpm --parallel --filter @gizmocare/api --filter center-web dev",
+    "api": "pnpm --filter @gizmocare/api dev",
+    "center": "pnpm --filter center-web dev",
     "build": "pnpm --filter @gizmocare/api build && pnpm --filter center-web build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter center-web lint",
     "db:generate": "pnpm --filter @gizmocare/api db:generate",
     "db:migrate": "pnpm --filter @gizmocare/api db:migrate",
     "db:seed": "pnpm --filter @gizmocare/api db:seed",
-    "test": "pnpm --filter @gizmocare/api test"
+    "test": "pnpm --filter @gizmocare/api test && pnpm --filter @gizmocare/i18n test"
   },
   "packageManager": "pnpm@10.28.0",
   "engines": {

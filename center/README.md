@@ -1,21 +1,19 @@
 # GizmoCare
 
+> **Folder layout (21 Dec 2026):** this folder holds the Center: `api/`, `web/` and `shared/`. The public website is in `../website`.
+
 Repair-services platform for Bengaluru: customers book home repairs for phones, computers, ACs and refrigerators, and GizmoCare matches them with verified vendors or its own technicians.
 
-This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making changes:** it has the business rules, code rules and progress log. **Built so far: Steps 1–3 of GizmoCare Center** (the ops team dashboard): login, pages to manage vendors, points, plans, technicians, areas, the team and lead rules, and the lead inbox with live timers.
+This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making changes:** it has the business rules, code rules and progress log. **Built so far: all 6 steps of GizmoCare Center** (the ops team dashboard): login, pages to manage vendors, points, plans, technicians, areas, the team and lead rules, the lead inbox with live timers, assigning leads to vendors (taking their points) or in-house technicians, tracking each job through the visit, bill and payment (with reassigning), live updates, customer flags, vendor payouts, reports and an activity log.
 
 ## What's inside
 
 ```
-apps/
-  api/          Express API, shared by every app (port 4000)
-  center-web/   GizmoCare Center, the ops dashboard (Next.js, port 3000)
-packages/
-  shared/       Types, constants and input checks used by both apps
+api/      Express API, also used by the website (port 4000)
+web/      GizmoCare Center, the ops dashboard (port 3000)
+shared/   Types and input checks used by api and web
 docker-compose.yml   Local PostgreSQL
 ```
-
-Later apps (customer web, vendor web, admin, Expo mobile) will be added under `apps/`.
 
 | Part | Tools |
 |---|---|
@@ -36,9 +34,9 @@ pnpm install
 # 2. start PostgreSQL
 docker compose up -d
 
-# 3. settings: copy the examples (then change the admin password in apps/api/.env)
-cp apps/api/.env.example apps/api/.env
-cp apps/center-web/.env.example apps/center-web/.env.local
+# 3. settings: copy the examples (then change the admin password in api/.env)
+cp api/.env.example api/.env
+cp web/.env.example web/.env.local
 
 # 4. create the tables and add starter data
 pnpm db:migrate
@@ -48,9 +46,9 @@ pnpm db:seed
 pnpm dev
 ```
 
-Open **http://localhost:3000** and log in with the `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `apps/api/.env`.
+Open **http://localhost:3000** and log in with the `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `api/.env`.
 
-**Demo logins (local only):** set `SEED_DEMO_USERS=true` in `apps/api/.env` and run `pnpm db:seed`. In development the login page then has one-click Admin, Manager and Agent buttons. Production builds don't show them.
+**Demo logins (local only):** set `SEED_DEMO_USERS=true` in `api/.env` and run `pnpm db:seed`. In development the login page then has one-click Admin, Manager and Agent buttons. Production builds don't show them.
 
 The seed adds the 4 services, 7 Bengaluru areas, 3 plans, 5 vendors and 2 in-house technicians. **Everything marked "Sample", plus the point costs, visit charges and plan prices, is made-up test data.** Change it before launch.
 
@@ -72,7 +70,7 @@ pnpm test
 | `pnpm build` | Production build of both |
 | `pnpm typecheck` | Checks types in every package |
 | `pnpm lint` | Lints the Center |
-| `pnpm db:generate` | After you change `apps/api/src/db/schema.ts`, makes a new migration file |
+| `pnpm db:generate` | After you change `api/src/db/schema.ts`, makes a new migration file |
 | `pnpm db:migrate` | Applies migrations to the database |
 | `pnpm db:seed` | Adds starter data (safe to run more than once) |
 
@@ -113,6 +111,18 @@ pnpm test
 | GET · PATCH | `/leads/:id` (edit while waiting) | all staff |
 | POST | `/leads/:id/cancel` · `/leads/:id/notes` | all staff |
 | GET | `/customers/lookup?phone=` | all staff |
+| GET | `/leads/:id/suggestions` (ranked vendors + in-house technicians) | all staff |
+| POST | `/leads/:id/transfer` (takes the vendor's points) · `/leads/:id/in-house` | all staff |
+| POST | `/leads/:id/job` (visit outcome / delivered) · `/leads/:id/reassign` | all staff |
+| PUT · POST | `/leads/:id/bill` · `/leads/:id/payment` | all staff |
+| GET | `/live` (updates stream) · `/live/counts` | all staff |
+| POST | `/leads/:id/flags` | all staff |
+| GET · POST | `/flags` · `/flags/:id/review` | read: staff · review: admin, ops manager |
+| GET · POST | `/vendors/:id/money` · `/vendors/:id/payouts` | read: staff · pay: admin |
+| GET | `/reports/summary` | admin, ops manager |
+| GET | `/activity` | admin |
+
+**Live updates** need a direct database connection (not a connection pooler). Neon `-pooler` addresses are handled automatically; for other poolers set `LIVE_DATABASE_URL` in `api/.env`.
 
 ## Production notes
 
@@ -126,6 +136,6 @@ pnpm test
 1. ✅ **Foundation:** repo, database, staff login, dashboard frame with the vendor list
 2. ✅ **Basic records:** manage services and point costs, areas, vendors, in-house technicians, plans, team members
 3. ✅ **Lead inbox:** new leads with a countdown timer, adding leads from phone calls
-4. **Assigning leads:** suggested vendors, transfer (takes points) or accept in-house, contact details unlock after transfer
-5. **Job tracking:** visit, workshop, return, bill with part quality, payment
-6. **Finishing touches:** live updates, timer alerts, reports
+4. ✅ **Assigning leads:** suggested vendors, transfer (takes points) or accept in-house, contact details unlock after transfer
+5. ✅ **Job tracking:** visit, workshop, return, bill with part quality, payment
+6. ✅ **Finishing touches:** live updates, timer alerts, flags, payouts, reports, activity log

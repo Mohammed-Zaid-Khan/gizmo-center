@@ -1,6 +1,9 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - "api"
+  - "web"
+  - "shared"
+  - "i18n"
+  - "auth-ui"
 
 ignoredBuiltDependencies:
   - sharp
