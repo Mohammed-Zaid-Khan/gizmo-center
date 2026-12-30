@@ -1,0 +1,222 @@
+/**
+ * Vendor Step 3: jobs in the vendor apps. Every job is a lead TRANSFERRED to this vendor.
+ * The rules live in the same functions Center uses (jobs.service, flags); here we only check
+ * ownership, shape what a vendor may see, and limit what they may do:
+ * - no reassigning, no in-app payment recording (that comes from the payment gateway later),
+ * - customer details only through toVendorLeadView() (rule 12),
+ * - history without staff names or internal notes.
+ */
+import { Router } from "express";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import {
+  billSchema,
+  flagCreateSchema,
+  jobActionSchema,
+  vendorJobsQuerySchema,
+  vendorJobTechnicianSchema,
+  vendorPaymentSchema,
+  type BillInput,
+  type JobActionInput,
+  type JobStatus,
+  type VendorJobDetail,
+  type VendorJobEvent,
+  type VendorJobItem,
+  type VendorJobView,
+  type VendorPaymentInput,
+} from "@gizmocare/shared";
+import { db } from "../../db/client.js";
+import { amcContracts, areas, bills, customerFlags, customers, leadEvents, leads, pointsLedger, services, vendorTechnicians } from "../../db/schema.js";
+import { audit } from "../../lib/audit.js";
+import { addLeadEvent } from "../leads/leads.service.js";
+import { badRequest, conflict, forbidden, notFound } from "../../lib/errors.js";
+import { idParam, iso } from "../../lib/params.js";
+import { requireVendor } from "../../middleware/vendorAuth.js";
+import { validate } from "../../middleware/validate.js";
+import { createFlagForLead } from "../flags/flags.routes.js";
+import { toVendorLeadView } from "../leads/assign.service.js";
+import { getBill, recordPayment, saveBill, updateJob } from "../leads/jobs.service.js";
+
+const jobSelect = {
+  id: leads.id,
+  status: leads.status,
+  assignedVendorId: leads.assignedVendorId,
+  jobStatus: leads.jobStatus,
+  assignedAt: leads.assignedAt,
+  problemText: leads.problemText,
+  requestedDate: leads.requestedDate,
+  timeSlot: leads.timeSlot,
+  addressLine: leads.addressLine,
+  serviceName: services.name,
+  visitChargePaise: services.visitChargePaise,
+  areaName: areas.name,
+  areaPincode: areas.pincode,
+  customerName: customers.name,
+  customerPhone: customers.phone,
+  billTotalPaise: bills.totalPaise,
+  technicianId: leads.vendorTechnicianId,
+  technicianName: vendorTechnicians.name,
+  amcContractId: leads.amcContractId,
+};
+
+const baseQuery = () =>
+  db
+    .select(jobSelect)
+    .from(leads)
+    .innerJoin(services, eq(services.id, leads.serviceId))
+    .innerJoin(areas, eq(areas.id, leads.areaId))
+    .innerJoin(customers, eq(customers.id, leads.customerId))
+    .leftJoin(bills, eq(bills.leadId, leads.id))
+    .leftJoin(vendorTechnicians, eq(vendorTechnicians.id, leads.vendorTechnicianId));
+
+type Row = Awaited<ReturnType<ReturnType<typeof baseQuery>["execute"]>>[number];
+
+function toItem(r: Row, vendorId: string): VendorJobItem {
+  return {
+    ...toVendorLeadView(r, vendorId),
+    jobStatus: r.jobStatus as JobStatus,
+    assignedAt: iso(r.assignedAt)!,
+    billTotalPaise: r.billTotalPaise ?? null,
+    technicianId: r.technicianId ?? null,
+    technicianName: r.technicianName ?? null,
+  };
+}
+
+const mine = (vendorId: string) => and(eq(leads.status, "TRANSFERRED"), eq(leads.assignedVendorId, vendorId));
+
+export async function listVendorJobs(vendorId: string, view: VendorJobView): Promise<VendorJobItem[]> {
+  const rows = await baseQuery()
+    .where(and(mine(vendorId), view === "active" ? ne(leads.jobStatus, "COMPLETED") : eq(leads.jobStatus, "COMPLETED")))
+    // active: soonest visit first; done: newest first
+    .orderBy(...(view === "active" ? [leads.requestedDate, leads.timeSlot] : [desc(leads.assignedAt)]))
+    .limit(view === "active" ? 200 : 50);
+  return rows.map((r) => toItem(r, vendorId));
+}
+
+export async function countActiveJobs(vendorId: string) {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(leads).where(and(mine(vendorId), ne(leads.jobStatus, "COMPLETED")));
+  return r?.n ?? 0;
+}
+
+const VENDOR_EVENT_TYPES = ["TRANSFERRED", "JOB_UPDATED", "BILL_SAVED", "PAID", "FLAGGED", "TECH_ASSIGNED"] as const;
+
+export async function getVendorJob(vendorId: string, leadId: string): Promise<VendorJobDetail> {
+  const [r] = await baseQuery().where(and(eq(leads.id, leadId), mine(vendorId)));
+  if (!r) throw notFound("Job not found");
+  const [bill, events, charged, openFlag] = await Promise.all([
+    getBill(db, leadId),
+    db
+      .select()
+      .from(leadEvents)
+      .where(and(eq(leadEvents.leadId, leadId), inArray(leadEvents.type, [...VENDOR_EVENT_TYPES])))
+      .orderBy(desc(leadEvents.createdAt)),
+    db
+      .select({ change: pointsLedger.change })
+      .from(pointsLedger)
+      .where(and(eq(pointsLedger.leadId, leadId), eq(pointsLedger.vendorId, vendorId), eq(pointsLedger.reason, "LEAD_TRANSFER")))
+      .orderBy(desc(pointsLedger.createdAt))
+      .limit(1),
+    db
+      .select({ id: customerFlags.id })
+      .from(customerFlags)
+      .where(and(eq(customerFlags.leadId, leadId), eq(customerFlags.vendorId, vendorId), eq(customerFlags.status, "OPEN"))),
+  ]);
+  // A reassigned lead could come back to the same vendor; only show history from this vendor's latest transfer on.
+  const lastTransfer = events.find((e) => e.type === "TRANSFERRED" && e.payload.vendorId === vendorId);
+  const visible = lastTransfer ? events.filter((e) => e.createdAt >= lastTransfer.createdAt) : [];
+  const [amc] = r.amcContractId ? await db.select({ planName: amcContracts.planName, vendorFeePaise: amcContracts.vendorFeePaise }).from(amcContracts).where(eq(amcContracts.id, r.amcContractId)) : [];
+  return {
+    ...toItem(r, vendorId),
+    // AMC visits: the plan covers the visit charge (rule 21l)
+    visitChargePaise: r.amcContractId ? 0 : r.visitChargePaise,
+    amc: amc ?? null,
+    pointsCharged: charged[0] ? -charged[0].change : null,
+    bill,
+    flagOpen: openFlag.length > 0,
+    events: visible.map(
+      (e): VendorJobEvent => ({
+        id: e.id,
+        type: e.type as VendorJobEvent["type"],
+        by: e.actorVendorId === vendorId ? "you" : "gizmocare",
+        action: e.type === "JOB_UPDATED" ? (e.payload.action as VendorJobEvent["action"]) : null,
+        // only notes vendors wrote themselves or job notes; never staff-only notes (those are NOTE events, not shown)
+        note: e.type === "JOB_UPDATED" || e.type === "FLAGGED" ? ((e.payload.note ?? e.payload.reason ?? null) as string | null) : null,
+        amountPaise: e.type === "BILL_SAVED" || e.type === "PAID" ? Number(e.payload.totalPaise) : null,
+        technicianName: e.type === "TECH_ASSIGNED" ? ((e.payload.technicianName as string | null) ?? null) : null,
+        createdAt: iso(e.createdAt)!,
+      }),
+    ),
+  };
+}
+
+export const vendorJobsRouter = Router();
+vendorJobsRouter.use(requireVendor);
+
+vendorJobsRouter.get("/", validate({ query: vendorJobsQuerySchema }), async (_req, res) => {
+  const { view } = res.locals.query as { view: VendorJobView };
+  res.json({ jobs: await listVendorJobs(res.locals.vendor!.id, view) });
+});
+
+vendorJobsRouter.get("/:id", async (req, res) => {
+  res.json({ job: await getVendorJob(res.locals.vendor!.id, idParam(req)) });
+});
+
+vendorJobsRouter.post("/:id/stage", validate({ body: jobActionSchema }), async (req, res) => {
+  const vendorId = res.locals.vendor!.id;
+  const id = idParam(req);
+  await updateJob(id, res.locals.body as JobActionInput, { vendorId });
+  res.json({ job: await getVendorJob(vendorId, id) });
+});
+
+vendorJobsRouter.put("/:id/bill", validate({ body: billSchema }), async (req, res) => {
+  const vendorId = res.locals.vendor!.id;
+  const id = idParam(req);
+  await saveBill(id, res.locals.body as BillInput, { vendorId });
+  res.json({ job: await getVendorJob(vendorId, id) });
+});
+
+/** The customer paid the vendor directly (cash/UPI). Completes the job. */
+vendorJobsRouter.post("/:id/payment", validate({ body: vendorPaymentSchema }), async (req, res) => {
+  const vendorId = res.locals.vendor!.id;
+  const id = idParam(req);
+  await recordPayment(id, res.locals.body as VendorPaymentInput, { vendorId });
+  res.json({ job: await getVendorJob(vendorId, id) });
+});
+
+vendorJobsRouter.post("/:id/flag", validate({ body: flagCreateSchema }), async (req, res) => {
+  const vendorId = res.locals.vendor!.id;
+  const id = idParam(req);
+  await createFlagForLead(id, (res.locals.body as { reason: string }).reason, undefined, vendorId);
+  res.status(201).json({ job: await getVendorJob(vendorId, id) });
+});
+
+/**
+ * Shops: give the job to one of their technicians (or take it off them).
+ * Only active technicians of this shop, only while the job isn't completed. Recorded in the job's history.
+ */
+vendorJobsRouter.post("/:id/technician", validate({ body: vendorJobTechnicianSchema }), async (req, res) => {
+  const me = res.locals.vendor!;
+  if (me.type !== "SHOP") throw forbidden("Technicians are for shops.");
+  const id = idParam(req);
+  const { technicianId } = res.locals.body as { technicianId: string | null };
+  await db.transaction(async (tx) => {
+    const [lead] = await tx.select().from(leads).where(eq(leads.id, id)).for("update");
+    if (!lead || lead.status !== "TRANSFERRED" || lead.assignedVendorId !== me.id) throw notFound("Job not found");
+    if (lead.jobStatus === "COMPLETED") throw conflict("This job is already completed.");
+    if (lead.vendorTechnicianId === technicianId) throw badRequest(technicianId ? "This technician already has the job." : "No technician has this job.");
+    let technicianName: string | null = null;
+    if (technicianId) {
+      const [tech] = await tx
+        .select()
+        .from(vendorTechnicians)
+        .where(and(eq(vendorTechnicians.id, technicianId), eq(vendorTechnicians.vendorId, me.id)));
+      if (!tech) throw badRequest("Pick one of your technicians.", { technicianId: ["Pick one of your technicians"] });
+      if (!tech.isActive) throw badRequest("This technician is switched off. Switch them on first.", { technicianId: ["Switched off"] });
+      technicianName = tech.name;
+    }
+    await tx.update(leads).set({ vendorTechnicianId: technicianId, updatedAt: new Date() }).where(eq(leads.id, id));
+    await addLeadEvent(tx, { leadId: id, type: "TECH_ASSIGNED", payload: { technicianId, technicianName }, vendorId: me.id });
+    await audit(tx, { vendorId: me.id, entity: "lead", entityId: id, action: "vendor_tech_assigned", data: { technicianId, technicianName } });
+  });
+  res.json({ job: await getVendorJob(me.id, id) });
+});
+
