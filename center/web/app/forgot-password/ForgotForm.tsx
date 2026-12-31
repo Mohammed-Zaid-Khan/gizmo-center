@@ -1,29 +1,80 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { forgotPasswordSchema } from "@gizmocare/shared";
 import { FormError, TextField } from "@/components/ui/form";
 import { useAuthForm } from "@/lib/auth-form";
+import { send } from "@/lib/client-api";
+
+/** Seconds to wait before the reset email can be sent again. */
+const RESEND_WAIT = 60;
 
 export function ForgotForm() {
+  const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
-  const { onSubmit, busy, error, fieldErrors } = useAuthForm("/auth/staff/forgot-password", forgotPasswordSchema, () => setSent(true));
+  const [wait, setWait] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [resendNote, setResendNote] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const { onSubmit, busy, error, fieldErrors } = useAuthForm("/auth/staff/forgot-password", forgotPasswordSchema, () => {
+    setSent(true);
+    setWait(RESEND_WAIT);
+  });
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    setEmail(String(new FormData(e.currentTarget).get("email") ?? "").trim());
+    return onSubmit(e);
+  }
+
+  async function resend() {
+    setResending(true);
+    setResendNote(null);
+    setResendError(null);
+    const r = await send("POST", "/auth/staff/forgot-password", { email });
+    setResending(false);
+    if (!r.ok) return setResendError(r.message);
+    setResendNote("A new reset link is on its way. Use the newest email: it works for 30 minutes.");
+    setWait(RESEND_WAIT);
+  }
 
   if (sent) {
     return (
       <div role="status" className="flex flex-col gap-3 rounded-[18px] border border-tint-line bg-tint p-5">
         <p className="font-medium">Check your email</p>
-        <p className="text-[15px] text-body">If that email belongs to a team account, a reset link is on its way. It works for 30 minutes. Nothing arrived? Ask your admin to reset your password.</p>
-        <Link href="/login" className="font-medium text-brand-text">
-          Back to log in
-        </Link>
+        <p className="text-[15px] text-body">
+          If <span className="font-medium text-ink">{email}</span> has a GizmoCare Center account, a reset link is on its way. It works for 30 minutes. Nothing arrived? Check your spam folder, or send it again.
+        </p>
+        {resendNote && <p className="text-[14px] text-body">{resendNote}</p>}
+        <FormError message={resendError} />
+        <button
+          type="button"
+          onClick={resend}
+          disabled={wait > 0 || resending}
+          className="btn-brand cursor-pointer rounded-[14px] p-3 text-[15px] font-medium disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {resending ? "Sending…" : wait > 0 ? `Resend email in ${wait}s` : "Resend email"}
+        </button>
+        <div className="flex items-center justify-between text-[14px]">
+          <button type="button" onClick={() => { setSent(false); setResendNote(null); setResendError(null); }} className="cursor-pointer font-medium text-brand-text">
+            Use a different email
+          </button>
+          <Link href="/login" className="font-medium text-brand-text">
+            Back to log in
+          </Link>
+        </div>
       </div>
     );
   }
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <TextField label="Work email" name="email" type="email" autoComplete="email" errors={fieldErrors} required />
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <TextField label="Work email" name="email" type="email" autoComplete="email" defaultValue={email} errors={fieldErrors} required />
       <FormError message={error} />
       <button type="submit" disabled={busy} className="btn-brand mt-1 cursor-pointer rounded-[14px] p-3.5 text-base font-medium disabled:cursor-wait disabled:opacity-70">
         {busy ? "Sending…" : "Send reset link"}

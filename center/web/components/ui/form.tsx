@@ -32,7 +32,7 @@ export function TextField({ label, name, errors, hint, onChange, onBlur, ...rest
   const secret = rest.type === "password";
   const choosing = secret && rest.autoComplete === "new-password";
   const newSecret = choosing && name !== "confirm";
-  // "password again" only checks anything if it is typed: no copying out of either box, no pasting into the second
+  // "confirm password" only checks anything if it is typed: no copying out of either box, no pasting into the second
   const block = (e: { preventDefault: () => void }) => e.preventDefault();
   const guard = choosing ? { onCopy: block, onCut: block, onDragStart: block, ...(name === "confirm" && { onPaste: block, onDrop: block }) } : {};
   // email: judged once the person leaves the box, then kept up to date while they correct it

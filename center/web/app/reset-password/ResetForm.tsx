@@ -40,7 +40,7 @@ export function ResetForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <TextField label="New password" name="password" type="password" autoComplete="new-password" errors={fieldErrors} required />
-      <TextField label="New password again" name="confirm" type="password" autoComplete="new-password" errors={fieldErrors} required />
+      <TextField label="Confirm new password" name="confirm" type="password" autoComplete="new-password" errors={fieldErrors} required />
       <FormError message={error} />
       <button type="submit" disabled={busy} className="btn-brand mt-1 cursor-pointer rounded-[14px] p-3.5 text-base font-medium disabled:cursor-wait disabled:opacity-70">
         {busy ? "Saving…" : "Change password"}

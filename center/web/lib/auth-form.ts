@@ -7,7 +7,7 @@ type Schema = { safeParse: (v: unknown) => { success: boolean; error?: { issues:
 
 /**
  * The logged-out forms: every field is mandatory, problems show under the field, and
- * "password again" (name="confirm") must match. Calls onDone when the API accepts it.
+ * "confirm password" (name="confirm") must match. Calls onDone when the API accepts it.
  */
 export function useAuthForm(path: string, schema: Schema, onDone: () => void, extra: Record<string, string> = {}) {
   const [busy, setBusy] = useState(false);
