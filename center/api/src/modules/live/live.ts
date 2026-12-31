@@ -158,6 +158,14 @@ const KINDS = {
 const SOURCE_TITLE = { WEB: "New website booking", APP: "New app booking", PHONE: "New phone booking" } as const;
 const SLOT_TEXT: Record<string, string> = { "09-12": "9–12 am", "12-15": "12–3 pm", "15-18": "3–6 pm", "18-21": "6–9 pm" };
 const short = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The customer's words in quotes; nothing when they didn't write any. */
+const problemText = (s: string) => (!s.trim() || /^not specified$/i.test(s.trim()) ? "" : `"${short(s)}"`);
+/** "2026-12-30" → "30 Dec" (the booked day, no time zone involved). */
+const dayText = (d: string) => {
+  const [, m, day] = d.split("-").map(Number);
+  return m && day ? `${day} ${MONTHS[m - 1]}` : d;
+};
 
 const KIND_EVENTS: Record<NotificationKind, (keyof typeof KINDS)[]> = { bookings: ["CREATED"], overdue: ["TIMER_ENDED"], flags: ["FLAGGED"], complaints: ["COMPLAINED"] };
 
@@ -200,7 +208,7 @@ export async function getNotifications(isAdmin: boolean, opts: { limit?: number;
     detail:
       e.type === "COMPLAINED"
         ? `"${short(String((e.payload as { note?: unknown }).note ?? ""))}"`
-        : `"${short(e.problem)}" · ${e.date} ${SLOT_TEXT[e.slot] ?? e.slot}`,
+        : [problemText(e.problem), `${dayText(e.date)}, ${SLOT_TEXT[e.slot] ?? e.slot}`].filter(Boolean).join(" · "),
     href: e.type === "COMPLAINED" ? "/complaints" : `/leads/${e.leadId}`,
     at: e.at.toISOString(),
   }));

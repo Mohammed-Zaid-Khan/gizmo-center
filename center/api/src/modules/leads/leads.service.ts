@@ -397,7 +397,11 @@ const slotEndsAt = sql`((${leads.requestedDate}::timestamp + make_interval(hours
  * 2. Leads still waiting after their booked slot has ended are EXPIRED: the customer's time has passed.
  */
 export async function runLeadTimers(now = new Date()) {
-  const timerEnded = await db.execute<{ id: string }>(sql`
+  // Two copies of the API (two terminals, or old and new server during a deploy) run this every minute.
+  // A lock makes them take turns, so the second one sees the first one's rows and doesn't note a timer twice.
+  const timerEnded = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('gizmocare.lead_timers'))`);
+    return tx.execute<{ id: string }>(sql`
     insert into ${leadEvents} (lead_id, type, payload, actor_type)
     select l.id, 'TIMER_ENDED', '{}'::jsonb, 'SYSTEM'
     from ${leads} l
@@ -409,6 +413,7 @@ export async function runLeadTimers(now = new Date()) {
           and e.created_at >= coalesce((select max(r.created_at) from ${leadEvents} r where r.lead_id = l.id and r.type = 'REASSIGNED'), '-infinity')
       )
     returning lead_id as id`);
+  });
 
   const expired = await db.transaction(async (tx) => {
     const rows = await tx
