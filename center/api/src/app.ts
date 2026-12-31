@@ -4,7 +4,7 @@ import express, { type RequestHandler } from "express";
 import helmet from "helmet";
 import { DOCUMENT_TYPES, STORE_IMAGE_TYPES } from "@gizmocare/shared";
 import { pinoHttp } from "pino-http";
-import { env } from "./lib/env.js";
+import { env, isProd } from "./lib/env.js";
 import { logger, safeError, safeRequest } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
@@ -51,7 +51,20 @@ export function createApp() {
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: [env.CENTER_WEB_ORIGIN, env.VENDOR_WEB_ORIGIN, env.CUSTOMER_WEB_ORIGIN], credentials: true }));
-  app.use(pinoHttp({ logger, serializers: { req: safeRequest, err: safeError }, autoLogging: { ignore: (req) => req.url === "/health" } }));
+  app.use(
+    pinoHttp({
+      logger,
+      // one short line per request ("GET /leads 200 · 35ms"); the full request (headers, ip) is kept only in production logs
+      serializers: isProd ? { req: safeRequest, err: safeError } : { req: () => undefined, res: () => undefined, responseTime: () => undefined, err: safeError },
+      customSuccessMessage: (req, res, ms) => `${req.method} ${req.url?.split("?")[0]} ${res.statusCode} · ${Math.round(ms)}ms`,
+      customErrorMessage: (req, res) => `${req.method} ${req.url?.split("?")[0]} ${res.statusCode} failed`,
+      customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info"),
+      autoLogging: {
+        // health checks, the always-open live-update stream and the badge-count refresh are too frequent to be useful
+        ignore: (req) => req.url === "/health" || req.url === "/live" || (!isProd && req.url?.startsWith("/live/counts") === true),
+      },
+    }),
+  );
   // the payment webhook needs the raw body for its signature: before the JSON parser
   app.use("/payments", paymentWebhookRouter);
   app.use(express.json({ limit: "100kb" }));
