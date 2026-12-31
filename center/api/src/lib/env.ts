@@ -6,6 +6,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   CENTER_WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+  /** Number of proxies in front of the API (see app.ts). */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
   SESSION_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   /** The vendor web app's address (also allowed to call the API from a browser). */
   VENDOR_WEB_ORIGIN: z.string().url().default("http://localhost:3002"),
@@ -27,7 +29,7 @@ const envSchema = z.object({
    * "whatsapp" = WhatsApp Business (Meta Cloud API); "msg91" = SMS through MSG91;
    * "log" = printed in the server log (development and tests only).
    */
-  MESSAGE_DRIVER: z.enum(["log", "whatsapp", "msg91"]).default("log"),
+  MESSAGE_DRIVER: z.enum(["log", "whatsapp", "msg91", "off"]).default("log"),
   /** WhatsApp Business (Meta Cloud API): permanent access token and the sending number's id, from Meta's WhatsApp Manager. */
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
@@ -81,7 +83,7 @@ export const isProd = env.NODE_ENV === "production";
 // Refuse to start production with settings that would leak codes or make them guessable.
 if (isProd) {
   const problems: string[] = [];
-  if (env.MESSAGE_DRIVER === "log") problems.push("MESSAGE_DRIVER=log prints login codes in the log; use whatsapp (or msg91)");
+  if (env.MESSAGE_DRIVER === "log") problems.push("MESSAGE_DRIVER=log prints login codes in the log; use whatsapp, msg91, or off (no phone logins)");
   if (env.MESSAGE_DRIVER === "whatsapp" && (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID || !env.WHATSAPP_OTP_TEMPLATE))
     problems.push("WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_OTP_TEMPLATE are required");
   if (env.MESSAGE_DRIVER === "msg91" && (!env.MSG91_AUTH_KEY || !env.MSG91_OTP_TEMPLATE_ID)) problems.push("MSG91_AUTH_KEY and MSG91_OTP_TEMPLATE_ID are required");

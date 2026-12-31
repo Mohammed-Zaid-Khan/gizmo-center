@@ -31,6 +31,8 @@ async function sendWhatsAppTemplate(phone: string, template: string, components:
 }
 
 export async function sendOtpSms(phone: string, code: string): Promise<void> {
+  // off: no WhatsApp/SMS provider yet (Center alone needs none; vendor and customer phone logins can't get a code)
+  if (env.MESSAGE_DRIVER === "off") throw new Error("Phone login codes are switched off (MESSAGE_DRIVER=off)");
   if (env.MESSAGE_DRIVER === "log") {
     if (isProd) throw new Error("MESSAGE_DRIVER=log is not allowed in production");
     lastCodes.set(phone, code);
@@ -72,6 +74,7 @@ const lastJobSms: { phone: string; vars: Record<string, string> }[] = [];
 
 /** "New job" message: WhatsApp utility template ({{1}} service, {{2}} area, {{3}} when) or MSG91 Flow (##service##, ##area##, ##when##). */
 export async function sendJobSms(phone: string, vars: { service: string; area: string; when: string }): Promise<void> {
+  if (env.MESSAGE_DRIVER === "off") return;
   if (env.MESSAGE_DRIVER === "log") {
     if (isProd) throw new Error("MESSAGE_DRIVER=log is not allowed in production");
     lastJobSms.push({ phone, vars });

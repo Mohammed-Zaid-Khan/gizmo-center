@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/uploads
+**/.test-uploads
+vendor-web
+vendor-mobile
+customer-web

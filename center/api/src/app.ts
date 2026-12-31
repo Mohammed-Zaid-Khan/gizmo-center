@@ -47,7 +47,9 @@ const requireJsonForWrites: RequestHandler = (req, res, next) => {
 export function createApp() {
   const app = express();
 
-  app.set("trust proxy", 1); // behind Next.js / nginx: use the real client IP for rate limits
+  // How many forwarders sit in front of the API, so rate limits see the visitor's real address:
+  // 1 locally (Next.js), 2 when deployed behind Vercel and the API host's own proxy (TRUST_PROXY=2)
+  app.set("trust proxy", env.TRUST_PROXY);
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: [env.CENTER_WEB_ORIGIN, env.VENDOR_WEB_ORIGIN, env.CUSTOMER_WEB_ORIGIN], credentials: true }));
