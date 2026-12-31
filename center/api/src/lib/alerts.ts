@@ -18,6 +18,7 @@ import type { Tx } from "./points.js";
 import { vendorAlerts, vendorPushTokens, vendors } from "../db/schema.js";
 import { env, isProd } from "./env.js";
 import { logger } from "./logger.js";
+import { runJob } from "./background.js";
 import { jobSmsEnabled, sendJobSms } from "./sms.js";
 
 export const VENDOR_CHANNEL = "gizmocare_vendor";
@@ -51,7 +52,7 @@ export async function queueAlert(tx: Tx | typeof db, a: { vendorId: string; kind
 
 /** Starts a delivery round soon, without making the request wait for it. */
 export function kickDelivery() {
-  setImmediate(() => void deliverPendingAlerts().catch((err) => logger.error({ err }, "Alert delivery failed")));
+  setImmediate(() => void runJob("Alert delivery", deliverPendingAlerts));
 }
 
 /* ---------- push ---------- */

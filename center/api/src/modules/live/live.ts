@@ -19,6 +19,7 @@ import { db } from "../../db/client.js";
 import { areas, customerFlags, customers, leadEvents, leads, services, staffUsers, vendorComplaints, vendorDocuments } from "../../db/schema.js";
 import { env } from "../../lib/env.js";
 import { logger } from "../../lib/logger.js";
+import { isConnectionError } from "../../lib/background.js";
 import { requireStaff } from "../../middleware/auth.js";
 
 const CHANNEL = "gizmocare_live";
@@ -84,7 +85,9 @@ export async function startLiveListener() {
     if (retrying || stopped) return;
     retrying = true;
     listener = null;
-    logger.warn({ err }, "Live listener is not connected, retrying in 5 s");
+    // a dropped connection is expected now and then: one short line, no stack trace
+    if (isConnectionError(err) || !err) logger.warn("Live updates disconnected (internet or database connection dropped), reconnecting in 5 s");
+    else logger.warn({ err }, "Live listener is not connected, retrying in 5 s");
     void client.end().catch(() => undefined);
     setTimeout(() => void startLiveListener().catch(() => undefined), 5000).unref();
   };
