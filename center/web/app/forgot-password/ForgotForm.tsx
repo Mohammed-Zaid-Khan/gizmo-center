@@ -6,6 +6,7 @@ import { forgotPasswordSchema } from "@gizmocare/shared";
 import { FormError, TextField } from "@/components/ui/form";
 import { useAuthForm } from "@/lib/auth-form";
 import { send } from "@/lib/client-api";
+import { watchPasswordChanged } from "@/lib/password-changed";
 
 /** Seconds to wait before the reset email can be sent again. */
 const RESEND_WAIT = 60;
@@ -17,10 +18,16 @@ export function ForgotForm() {
   const [resending, setResending] = useState(false);
   const [resendNote, setResendNote] = useState<string | null>(null);
   const [resendError, setResendError] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState(0);
+  const [changed, setChanged] = useState(false);
   const { onSubmit, busy, error, fieldErrors } = useAuthForm("/auth/staff/forgot-password", forgotPasswordSchema, () => {
     setSent(true);
+    setSentAt(Date.now());
     setWait(RESEND_WAIT);
   });
+
+  // the reset link opens in another tab: once the new password is saved there, stop offering "Resend"
+  useEffect(() => (sent && !changed ? watchPasswordChanged(sentAt, () => setChanged(true)) : undefined), [sent, changed, sentAt]);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -42,6 +49,18 @@ export function ForgotForm() {
     if (!r.ok) return setResendError(r.message);
     setResendNote("A new reset link is on its way. Use the newest email: it works for 30 minutes.");
     setWait(RESEND_WAIT);
+  }
+
+  if (sent && changed) {
+    return (
+      <div role="status" className="flex flex-col gap-3 rounded-[18px] border border-tint-line bg-tint p-5">
+        <p className="font-medium">Password changed</p>
+        <p className="text-[15px] text-body">Your new password is saved. You can log in with it now.</p>
+        <Link href="/login" replace className="btn-brand rounded-[14px] p-3 text-center text-[15px] font-medium no-underline">
+          Log in
+        </Link>
+      </div>
+    );
   }
 
   if (sent) {
