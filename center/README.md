@@ -12,52 +12,49 @@ This repo holds every GizmoCare app. **Read [`Agent.md`](Agent.md) before making
 api/      Express API, also used by the website (port 4000)
 web/      GizmoCare Center, the ops dashboard (port 3000)
 shared/   Types and input checks used by api and web
-docker-compose.yml   Local PostgreSQL
+auth-ui/  Login and sign-up page design
+i18n/     App texts in English, Hindi and Kannada (the API uses them for vendor alerts)
 ```
 
 | Part | Tools |
 |---|---|
 | Frontend | Next.js 16 (App Router), React 19, Tailwind CSS 4, TypeScript |
 | Backend | Node.js, Express 5, TypeScript |
-| Database | PostgreSQL 16, Drizzle ORM |
+| Database | PostgreSQL on Neon (online), Drizzle ORM |
 | Checks | Zod (same rules on the frontend and the API) |
 | Packages | pnpm workspaces |
 
 ## Run it on your computer
 
-You need **Node.js 20+**, **pnpm** (`npm i -g pnpm`) and **Docker** (or your own PostgreSQL).
+You need **Node.js 20+**, **pnpm** (`npm i -g pnpm`) and a PostgreSQL database. We use **Neon** (neon.tech): create a project and copy its connection string.
 
 ```bash
 # 1. install everything
 pnpm install
 
-# 2. start PostgreSQL
-docker compose up -d
-
-# 3. settings: copy the examples (then change the admin password in api/.env)
+# 2. settings: copy the examples, then put your Neon connection string in DATABASE_URL in api/.env
 cp api/.env.example api/.env
 cp web/.env.example web/.env.local
 
-# 4. create the tables and add starter data
+# 3. create the tables and add starter data
 pnpm db:migrate
 pnpm db:seed
 
-# 5. start the API and the Center together
+# 4. start the API and the Center together
 pnpm dev
 ```
 
-Open **http://localhost:3000** and log in with the `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `api/.env`.
+Open **http://localhost:3000/signup** and create your account (it's an Admin straight away).
 
-**Demo logins (local only):** set `SEED_DEMO_USERS=true` in `api/.env` and run `pnpm db:seed`. In development the login page then has one-click Admin, Manager and Agent buttons. Production builds don't show them.
+**Demo logins (local only):** set `SEED_DEMO_USERS=true` in `api/.env` and run `pnpm db:seed`. In development the login page then has a one-click Admin button. Production builds don't show them.
 
 The seed adds the 4 services, 7 Bengaluru areas, 3 plans, 5 vendors and 2 in-house technicians. **Everything marked "Sample", plus the point costs, visit charges and plan prices, is made-up test data.** Change it before launch.
 
 ## Tests
 
-The API tests run on a separate database, so your data is never touched. Create it once:
+The API tests run on a separate database, so your data is never touched. Create an empty database for them (for example a second Neon database), put its connection string in `TEST_DATABASE_URL` in `api/.env`, then:
 
 ```bash
-docker exec -it gizmocare-postgres createdb -U gizmocare gizmocare_test
 pnpm test
 ```
 

@@ -117,7 +117,6 @@ Languages: English, Hindi and Kannada (customer and vendor apps). Mobile apps wi
 ```
 Agent.md              ← this file
 README.md             ← how to run it
-docker-compose.yml    ← local PostgreSQL
 apps/
   api/
     drizzle/          ← generated SQL migrations (commit them, never edit applied ones)
@@ -176,7 +175,6 @@ New apps go in `apps/`. Shared code goes in `packages/`. **Never import from one
 
 ```bash
 pnpm install
-docker compose up -d                 # PostgreSQL
 pnpm db:migrate && pnpm db:seed      # tables + starter data
 pnpm dev                             # API :4000 + Center :3000
 pnpm test                            # API tests (needs the gizmocare_test database)
