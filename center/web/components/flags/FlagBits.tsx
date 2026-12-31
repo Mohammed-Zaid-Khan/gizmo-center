@@ -43,7 +43,7 @@ export function FlagItem({ flag, canReview, showLead = true }: { flag: FlagRow; 
       {flag.status !== "OPEN" && flag.reviewNote && (
         <p className="mt-2 rounded-xl bg-card px-3 py-2 text-[14px] text-body">
           <span className="text-muted">
-            {FLAG_STATUS_LABELS[flag.status]} by {flag.reviewedByName ?? "—"}, {fmtDate(flag.reviewedAt, true)}:
+            {FLAG_STATUS_LABELS[flag.status]}{flag.reviewedByName ? ` by ${flag.reviewedByName}` : ""}, {fmtDate(flag.reviewedAt, true)}:
           </span>{" "}
           {flag.reviewNote}
         </p>

@@ -47,7 +47,7 @@ export function ComplaintItem({ complaint: c, canReview, show = "all" }: { compl
       {c.status !== "OPEN" && c.reviewNote && (
         <p className="mt-2 rounded-xl bg-card px-3 py-2 text-[14px] text-body">
           <span className="text-muted">
-            {COMPLAINT_STATUS_LABELS[c.status]} by {c.reviewedByName ?? "—"}, {fmtDate(c.reviewedAt, true)}:
+            {COMPLAINT_STATUS_LABELS[c.status]}{c.reviewedByName ? ` by ${c.reviewedByName}` : ""}, {fmtDate(c.reviewedAt, true)}:
           </span>{" "}
           {c.reviewNote}
         </p>

@@ -47,7 +47,6 @@ async function ComplaintsData({ searchParams }: { searchParams: Promise<Record<s
           ))}
         </ul>
       )}
-      {!canReview && status === "OPEN" && complaints.length > 0 && <p className="mt-4 text-[13px] text-faint">An ops manager or admin reviews complaints.</p>}
     </>
   );
 }

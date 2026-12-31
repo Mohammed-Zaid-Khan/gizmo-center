@@ -29,7 +29,6 @@ export function FlagsView({ status, flags, canReview }: { status: FlagStatus; fl
           ))}
         </ul>
       )}
-      {!canReview && status === "OPEN" && flags.length > 0 && <p className="mt-4 text-[13px] text-faint">An ops manager or admin reviews flags.</p>}
     </>
   );
 }
