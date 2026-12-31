@@ -221,11 +221,18 @@ export async function getNotifications(isAdmin: boolean, opts: { limit?: number;
   return rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
 }
 
+/**
+ * On Vercel a function can't keep a stream open, and there's no listener to feed it.
+ * Answering 204 makes the browser stop trying; Center screens refresh by themselves every minute instead.
+ */
+const noStreams = process.env.VERCEL === "1";
+
 export const liveRouter = Router();
 liveRouter.use(requireStaff);
 
 /** GET /live — a stream that stays open; each change arrives as an "event: change" line. */
 liveRouter.get("/", (req, res) => {
+  if (noStreams) return void res.status(204).end();
   res.writeHead(200, {
     "content-type": "text/event-stream",
     "cache-control": "no-cache, no-transform",
@@ -263,6 +270,7 @@ liveRouter.get("/counts", async (_req, res) => {
 export const vendorLiveRouter = Router();
 vendorLiveRouter.use(requireVendor);
 vendorLiveRouter.get("/", (req, res) => {
+  if (noStreams) return void res.status(204).end();
   const vendorId = res.locals.vendor!.id;
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
   res.write(`retry: 5000\n\n`);
@@ -282,6 +290,7 @@ vendorLiveRouter.get("/", (req, res) => {
 export const customerLiveRouter = Router();
 customerLiveRouter.use(requireCustomer);
 customerLiveRouter.get("/", (req, res) => {
+  if (noStreams) return void res.status(204).end();
   const phone = res.locals.customerPhone!;
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
   res.write(`retry: 5000\n\n`);

@@ -1,5 +1,5 @@
 import { Router, type CookieOptions } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import {
   forgotPasswordSchema,
   resetPasswordSchema,

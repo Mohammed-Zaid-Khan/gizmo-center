@@ -1,0 +1,14 @@
+# What `vercel deploy` must never upload from center/ (secrets, installs, builds, apps not deployed here)
+node_modules
+**/node_modules
+**/.next
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/.vercel
+**/uploads
+**/.test-uploads
+vendor-web
+vendor-mobile
+customer-web
