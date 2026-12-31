@@ -73,17 +73,18 @@ export function AmcView({ tab, q, contracts, plans, areas, canEdit }: { tab: Amc
             {contracts.map((c) => (
               <tr key={c.id}>
                 <td>
-                  <span className="font-medium">{c.customerName}</span>
+                  <span className="whitespace-nowrap font-medium">{c.customerName}</span>
                   <a href={`tel:${c.customerPhone}`} className="block text-[13px] text-muted no-underline hover:text-brand-text">
                     {c.customerPhone}
                   </a>
                   <span className="block text-[12px] text-faint">{c.ref}</span>
                 </td>
                 <td>
-                  {c.planName}
-                  <span className="block text-[13px] text-muted">
-                    {formatRupees(c.pricePaise)} · {c.paidHow === "ONLINE" ? "paid online" : c.paidHow === "OFFLINE" ? `paid: ${c.paymentReference ?? ""}` : "not paid"}
+                  <span className="whitespace-nowrap">{c.planName}</span>
+                  <span className="block whitespace-nowrap text-[13px] text-muted">
+                    {formatRupees(c.pricePaise)} · {c.paidHow === "ONLINE" ? "paid online" : c.paidHow === "OFFLINE" ? "paid to GizmoCare" : "not paid"}
                   </span>
+                  {c.paidHow === "OFFLINE" && c.paymentReference && <span className="block text-[12px] text-faint">Ref: {c.paymentReference}</span>}
                 </td>
                 <td className="max-w-[260px]">
                   <span className="block truncate" title={c.addressLine}>
@@ -96,7 +97,16 @@ export function AmcView({ tab, q, contracts, plans, areas, canEdit }: { tab: Amc
                 <td className="whitespace-nowrap tabular-nums">
                   {c.visitsUsed} of {c.visitsPerYear}
                 </td>
-                <td className="text-[14px]">{c.startDate ? `${fmtDay(c.startDate)} – ${fmtDay(c.endDate)}` : "—"}</td>
+                <td className="whitespace-nowrap text-[14px]">
+                  {c.startDate ? (
+                    <>
+                      {fmtDay(c.startDate)}
+                      <span className="block text-[13px] text-muted">to {fmtDay(c.endDate)}</span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td>
                   <span className={`rounded-full px-2.5 py-1 text-[13px] font-medium ${TONE[c.status]}`}>{AMC_CONTRACT_STATUS_LABELS[c.status]}</span>
                   {c.cancelReason && <span className="mt-1 block max-w-[180px] text-[12px] text-muted">{c.cancelReason}</span>}
