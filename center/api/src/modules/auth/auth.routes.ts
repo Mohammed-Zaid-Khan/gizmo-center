@@ -13,7 +13,7 @@ import { isProd } from "../../lib/env.js";
 import { unauthorized } from "../../lib/errors.js";
 import { requireStaff } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validate.js";
-import { requestAccount, resetPassword, sendResetLink, verifyEmail } from "./account.service.js";
+import { createAccount, resetPassword, sendResetLink, verifyEmail } from "./account.service.js";
 import { googleRouter } from "./google.routes.js";
 import { createSession, deleteSession, SESSION_COOKIE, toMe, verifyStaffLogin } from "./auth.service.js";
 
@@ -56,9 +56,14 @@ const accountLimiter = rateLimit({
   message: { error: { code: "TOO_MANY_ATTEMPTS", message: "Too many tries. Please wait 15 minutes." } },
 });
 
-authRouter.post("/staff/signup", accountLimiter, validate({ body: signupSchema }), async (_req, res) => {
-  await requestAccount(res.locals.body as SignupInput);
-  res.status(202).json({ received: true });
+/** POST /auth/staff/signup — create the account and log in at once (no confirmation email for now). */
+authRouter.post("/staff/signup", accountLimiter, validate({ body: signupSchema }), async (req, res) => {
+  const user = await createAccount(res.locals.body as SignupInput);
+  const earlier: unknown = req.cookies?.[SESSION_COOKIE];
+  if (typeof earlier === "string") await deleteSession(earlier);
+  const { token, expiresAt } = await createSession(user.id, { ip: req.ip, userAgent: req.get("user-agent") });
+  res.cookie(SESSION_COOKIE, token, { ...cookieOptions, expires: expiresAt });
+  res.status(201).json({ staff: toMe(user) });
 });
 
 authRouter.post("/staff/verify-email", accountLimiter, validate({ body: verifyEmailSchema }), async (_req, res) => {

@@ -247,7 +247,8 @@ export const signupSchema = z.object({
 export const forgotPasswordSchema = z.object({ email: z.email("Enter a valid email").trim().toLowerCase() });
 export const resetPasswordSchema = z.object({ token: z.string().min(20).max(200), password: newPassword });
 export const verifyEmailSchema = z.object({ token: z.string().min(20).max(200) });
-export const staffApproveSchema = z.object({ role: z.enum(STAFF_ROLES) });
+// Center is for admins only: every account is ADMIN, so the role is optional and defaults to it
+export const staffApproveSchema = z.object({ role: z.enum(STAFF_ROLES).default("ADMIN") });
 export type SignupInput = z.infer<typeof signupSchema>;
 
 // ---------- team ----------
@@ -255,7 +256,7 @@ export const staffCreateSchema = z.object({
   name: name("Name"),
   email: z.email("Enter a valid email").trim().toLowerCase(),
   phone: phoneSchema.optional(),
-  role: z.enum(STAFF_ROLES),
+  role: z.enum(STAFF_ROLES).default("ADMIN"),
   password: newPassword,
 });
 export const staffUpdateSchema = z

@@ -1,6 +1,6 @@
 /**
- * Create account and forgotten password. No admin approval: Google sign-ups are in at once, email sign-ups
- * as soon as they confirm the address. Everyone joins as Ops agent; an admin can change the role or switch
+ * Create account and forgotten password. No admin approval and, for now, no email confirmation: anyone who
+ * creates an account (with a password or with Google) is in at once. Center is for admins only, so everyone joins as Admin; another admin can switch
  * the account off in Settings → Team, and gets an email when someone joins.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -11,7 +11,7 @@ import { db } from "../../db/client.js";
 import { emailVerifications, passwordResets, staffSessions, staffUsers } from "../../db/schema.js";
 import { audit } from "../../lib/audit.js";
 import { env } from "../../lib/env.js";
-import { badRequest } from "../../lib/errors.js";
+import { badRequest, conflict } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
 import { sendMail } from "../../lib/mail.js";
 import { notifyLive } from "../live/live.js";
@@ -45,7 +45,7 @@ export async function requestAccount({ name, email, password }: SignupInput, { v
   if (n >= MAX_PENDING) return;
   const [user] = await db
     .insert(staffUsers)
-    .values({ name, email, passwordHash, role: "OPS_AGENT", isActive: verified, pendingApproval: !verified, emailVerifiedAt: verified ? new Date() : null })
+    .values({ name, email, passwordHash, role: "ADMIN", isActive: verified, pendingApproval: !verified, emailVerifiedAt: verified ? new Date() : null })
     .onConflictDoNothing()
     .returning();
   if (!user) return;
@@ -53,6 +53,29 @@ export async function requestAccount({ name, email, password }: SignupInput, { v
   await notifyLive({ kind: "staff", staffId: user.id });
   if (verified) tellAdmins(user);
   else await sendVerifyLink(user, passwordHash);
+}
+
+/**
+ * Create account with a password: the account is active straight away (no confirmation email yet) and the
+ * caller logs the person in. An address that is already a team account is refused; one left over from the
+ * old confirm-by-email flow, never confirmed, is taken over.
+ */
+export async function createAccount({ name, email, password }: SignupInput) {
+  const passwordHash = await bcrypt.hash(password, 12);
+  const existing = await db.query.staffUsers.findFirst({ where: byEmail(email) });
+  if (existing && !(existing.pendingApproval && !existing.emailVerifiedAt)) {
+    throw conflict("An account with this email already exists. Log in, or use Forgot password.");
+  }
+  const values = { name, passwordHash, role: "ADMIN" as const, isActive: true, pendingApproval: false, emailVerifiedAt: new Date() };
+  const [user] = existing
+    ? await db.update(staffUsers).set(values).where(eq(staffUsers.id, existing.id)).returning()
+    : await db.insert(staffUsers).values({ ...values, email }).onConflictDoNothing().returning();
+  if (!user) throw conflict("An account with this email already exists. Log in, or use Forgot password.");
+  await db.delete(emailVerifications).where(eq(emailVerifications.staffId, user.id));
+  await audit(db, { staffId: user.id, entity: "staff", entityId: user.id, action: "signup" });
+  await notifyLive({ kind: "staff", staffId: user.id });
+  tellAdmins(user);
+  return user;
 }
 
 /** Emails ADMIN_NOTIFICATION_EMAILS that someone joined the team. */

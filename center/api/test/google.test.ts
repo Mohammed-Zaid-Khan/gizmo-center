@@ -54,12 +54,12 @@ describe("Google sign-in", () => {
     assert.equal((await signInAs("agent@test.local", {}, { next: "//evil.example" })).to, `${site}/`);
   });
 
-  it("only creates a request for someone new", async () => {
+  it("lets someone new straight in as an Admin, no approval needed", async () => {
     const { agent, to } = await signInAs("new.person@test.local");
-    assert.equal(to, `${site}/login?google=pending`);
-    assert.equal((await agent.get("/auth/staff/me")).status, 401);
+    assert.equal(to, `${site}/leads`);
+    assert.equal((await agent.get("/auth/staff/me")).status, 200);
     const [u] = await db.select().from(staffUsers).where(eq(staffUsers.email, "new.person@test.local"));
-    assert.deepEqual([u!.name, u!.isActive, u!.pendingApproval, u!.role], ["Gita Google", false, true, "OPS_AGENT"]);
+    assert.deepEqual([u!.name, u!.isActive, u!.pendingApproval, u!.role], ["Gita Google", true, false, "ADMIN"]);
   });
 
   it("refuses a switched-off account", async () => {

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { formatRupees, ROLE_LABELS, STAFF_ROLES, type AppSettings, type AreaRow, type StaffRole, type StaffRow } from "@gizmocare/shared";
+import { formatRupees, type AppSettings, type AreaRow, type StaffRow } from "@gizmocare/shared";
 import { Icon, ICONS } from "@/components/Icon";
 import { ActiveBadge, btnPrimary, btnSmall, PageHeader, TabBar, TableBox } from "@/components/ui/bits";
 import { Dialog } from "@/components/ui/Dialog";
-import { FormActions, FormError, formBool, formInt, formText, SelectField, TextField, Toggle } from "@/components/ui/form";
+import { FormActions, FormError, formBool, formInt, formText, TextField, Toggle } from "@/components/ui/form";
 import { NotificationsList } from "./NotificationsList";
 import { SETTINGS_TAB_LABELS, SETTINGS_TABS, type SettingsTab } from "./tabs";
 import { fmtDate, paiseToRupees, rupeesToPaise, send, useAction } from "@/lib/client-api";
@@ -107,7 +107,6 @@ export function SettingsView({
               <thead>
                 <tr>
                   <th>Name</th>
-                  <th>Role</th>
                   <th>Last login</th>
                   <th>Status</th>
                   <th className="text-right">Actions</th>
@@ -121,7 +120,6 @@ export function SettingsView({
                       {m.id === meId && <span className="ml-2 text-[12px] font-normal text-faint">(you)</span>}
                       <span className="block text-[13px] font-normal text-muted">{m.email}</span>
                     </td>
-                    <td>{ROLE_LABELS[m.role]}</td>
                     <td className="whitespace-nowrap text-muted">{fmtDate(m.lastLoginAt, true)}</td>
                     <td>
                       {m.pendingApproval ? (
@@ -456,13 +454,12 @@ function MemberForm({ member, isMe, onDone }: { member?: StaffRow; isMe: boolean
         ? send("PATCH", `/staff/${member.id}`, {
             name: formText(f, "name"),
             phone: phone || null,
-            ...(isMe ? {} : { role: formText(f, "role") as StaffRole, isActive: formBool(f, "isActive") }),
+            ...(isMe ? {} : { isActive: formBool(f, "isActive") }),
           })
         : send("POST", "/staff", {
             name: formText(f, "name"),
             email: formText(f, "email"),
             phone: phone || undefined,
-            role: formText(f, "role"),
             password: String(f.get("password") ?? ""),
           }),
     );
@@ -473,19 +470,7 @@ function MemberForm({ member, isMe, onDone }: { member?: StaffRow; isMe: boolean
       <TextField label="Name" name="name" defaultValue={member?.name} errors={fieldErrors} required />
       {!member && <TextField label="Work email" name="email" type="email" autoComplete="off" errors={fieldErrors} required />}
       <TextField label="Mobile (optional)" name="phone" type="tel" defaultValue={member?.phone ?? ""} errors={fieldErrors} />
-      <SelectField label="Role" name="role" defaultValue={member?.role ?? "OPS_AGENT"} disabled={isMe} errors={fieldErrors}>
-        {STAFF_ROLES.map((r) => (
-          <option key={r} value={r}>
-            {ROLE_LABELS[r]}
-          </option>
-        ))}
-      </SelectField>
-      <ul className="-mt-2 m-0 flex list-none flex-col gap-1 p-0 text-[13px] text-faint">
-        <li><span className="font-medium text-muted">Admin:</span> everything, including the team and lead rules.</li>
-        <li><span className="font-medium text-muted">Ops manager:</span> handles leads and edits vendors, plans, points, areas and technicians.</li>
-        <li><span className="font-medium text-muted">Ops agent:</span> handles leads and can view everything else.</li>
-      </ul>
-      {isMe && <p className="-mt-2 text-[13px] text-faint">You can’t change your own role or switch off your own account.</p>}
+      {isMe && <p className="-mt-2 text-[13px] text-faint">You can’t switch off your own account.</p>}
       {!member && (
         <TextField
           label="First password"
@@ -505,23 +490,13 @@ function MemberForm({ member, isMe, onDone }: { member?: StaffRow; isMe: boolean
 }
 
 function RequestForm({ member, approve, onDone }: { member: StaffRow; approve: boolean; onDone: () => void }) {
-  const { run, busy, error, fieldErrors } = useAction();
+  const { run, busy, error } = useAction();
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const role = formText(new FormData(e.currentTarget), "role");
-    if (await run(() => send("POST", `/staff/${member.id}/${approve ? "approve" : "reject"}`, approve ? { role } : {}))) onDone();
+    if (await run(() => send("POST", `/staff/${member.id}/${approve ? "approve" : "reject"}`, {}))) onDone();
   }
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      {approve && (
-        <SelectField label="Role" name="role" defaultValue="OPS_AGENT" errors={fieldErrors} required>
-          {STAFF_ROLES.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_LABELS[r]}
-            </option>
-          ))}
-        </SelectField>
-      )}
       <FormError message={error} />
       <FormActions busy={busy} onCancel={onDone} submitLabel={approve ? "Approve" : "Reject request"} />
     </form>
