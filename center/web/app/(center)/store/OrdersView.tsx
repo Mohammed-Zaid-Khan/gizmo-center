@@ -78,8 +78,7 @@ export function OrdersView({ tabs, status, q, orders, canCancel }: { tabs: React
                   <td className="max-w-65">
                     <span className="block truncate">{o.items[0] ? `${o.items[0].quantity} × ${o.items[0].name}` : "—"}</span>
                     <span className="block text-[13px] text-muted">
-                      {count} item{count === 1 ? "" : "s"}
-                      {o.items.length > 1 ? ` · +${o.items.length - 1} more` : ""}
+                      {o.items.length > 1 ? `+ ${o.items.length - 1} more product${o.items.length > 2 ? "s" : ""} · ${count} items` : `${count} item${count === 1 ? "" : "s"}`}
                     </span>
                   </td>
                   <td>

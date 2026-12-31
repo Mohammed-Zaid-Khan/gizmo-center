@@ -70,9 +70,7 @@ export function ProductsView({
       </div>
 
       {mode === "low" && (
-        <p className="mb-4 rounded-2xl border border-tint-line bg-tint px-4 py-3 text-[14px] text-body">
-          Products on sale with {STORE_LOW_STOCK} or fewer left, emptiest first. Open one and update &ldquo;In stock&rdquo; after restocking. Out-of-stock products stay on the website, marked &ldquo;Out of stock&rdquo;.
-        </p>
+        <p className="mb-4 text-[14px] text-muted">{STORE_LOW_STOCK} or fewer left, emptiest first. Click a product to update its stock.</p>
       )}
 
       {products.length === 0 ? (
@@ -131,7 +129,6 @@ export function ProductsView({
           </tbody>
         </TableBox>
       )}
-      <p className="mt-3 text-[13px] text-faint">Stock goes down when a customer&rsquo;s payment is confirmed, and back up if a paid order is cancelled. Changing a product doesn&rsquo;t change past orders.</p>
       <Dialog drawer open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New product" : "Edit product"}>
         {editing !== null && <ProductForm product={editing === "new" ? undefined : editing} services={services} onDone={() => setEditing(null)} />}
       </Dialog>
@@ -221,20 +218,24 @@ function ProductForm({ product, services, onDone }: { product?: StoreProductRow;
       </div>
       <TextAreaField label="Description (shown to customers)" name="description" defaultValue={product?.description} errors={errs} />
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="photo" className="text-sm text-muted">
-          Photo {product?.hasImage ? "(choose one to replace it)" : ""}
-        </label>
-        <input
-          id="photo"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => {
-            const file = e.target.files?.[0] ?? null;
-            setPhotoError(file && file.size > STORE_IMAGE_MAX_BYTES ? "The photo is too big. Use one under 3 MB." : null);
-            setPhoto(file && file.size <= STORE_IMAGE_MAX_BYTES ? file : null);
-          }}
-          className="text-[14px]"
-        />
+        <span className="text-sm text-muted">Photo</span>
+        <div className="flex items-center gap-3">
+          <label htmlFor="photo" className="cursor-pointer rounded-xl border border-line bg-white px-4 py-2.5 text-[14px] font-medium text-ink hover:bg-card">
+            {photo ? "Change photo" : product?.hasImage ? "Replace photo" : "Upload photo"}
+          </label>
+          <span className="truncate text-[14px] text-muted">{photo ? photo.name : product?.hasImage ? "A photo is on the website" : "No photo yet"}</span>
+          <input
+            id="photo"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              setPhotoError(file && file.size > STORE_IMAGE_MAX_BYTES ? "The photo is too big. Use one under 3 MB." : null);
+              setPhoto(file && file.size <= STORE_IMAGE_MAX_BYTES ? file : null);
+            }}
+            className="sr-only"
+          />
+        </div>
         <p className="text-[13px] text-faint">JPG, PNG or WebP, under 3 MB. A square photo on a plain background looks best.</p>
         {photoError && <p className="text-[13px] text-bad">{photoError}</p>}
       </div>

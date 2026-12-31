@@ -169,7 +169,7 @@ export function FilterPills({ label, items }: { label: string; items: { href: st
           key={s.href}
           href={s.href}
           aria-current={s.active ? "page" : undefined}
-          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] no-underline ${s.active ? "border-ink bg-white font-medium text-ink" : "border-line text-body hover:bg-card"}`}
+          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] no-underline ${s.active ? "border-tint-line bg-tint font-medium text-brand-text" : "border-line text-body hover:bg-card"}`}
         >
           {s.label}
         </Link>
