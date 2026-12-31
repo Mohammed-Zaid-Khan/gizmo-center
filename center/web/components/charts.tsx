@@ -4,8 +4,9 @@
 
 import { useEffect, useState } from "react";
 
-const NICE = [5, 10, 20, 25, 50, 100, 200, 500];
-const niceMax = (v: number) => NICE.find((n) => n >= v) ?? Math.ceil(v / 100) * 100;
+// The y-axis has 4 steps. The step is a whole number, so the labels are counts (0, 1, 2, 3, 4), never 1.3 or 2.5.
+const STEPS = [1, 2, 3, 5, 10, 25, 50, 100, 250, 500];
+const niceMax = (v: number) => 4 * (STEPS.find((s) => s * 4 >= v) ?? Math.ceil(v / 4 / 1000) * 1000);
 
 export type Series = { key: string; label: string; color: string };
 
@@ -73,7 +74,7 @@ export function DailyBars({
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--color-line)" strokeDasharray={t === 0 ? undefined : "3 4"} />
             <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="13" fill="var(--color-muted)">
-              {Number.isInteger(t) ? t : t.toFixed(1)}
+              {t}
             </text>
           </g>
         ))}

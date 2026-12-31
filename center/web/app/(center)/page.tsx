@@ -110,7 +110,7 @@ async function Analytics({ searchParams }: { searchParams: Promise<{ range?: str
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const shortcuts = [
     { label: "Approved vendors", value: t.vendorsApproved, note: t.vendorsPending ? `${t.vendorsPending} more waiting for approval` : "Partners who can receive jobs", icon: ICONS.store, href: "/vendors" },
-    { label: "Active technicians", value: t.technicians, note: "Vendors' and in-house repairers", icon: ICONS.users, href: "/technicians" },
+    { label: "Active technicians", value: t.technicians, note: "Vendors' and our own", icon: ICONS.users, href: "/technicians" },
     { label: "Active plans", value: t.activePlans, note: t.vendorsLowPoints ? `${plural(t.vendorsLowPoints, "vendor")} low on points` : "Vendor plans running now", icon: ICONS.coins, href: "/plans", alert: t.vendorsLowPoints > 0 },
     { label: "Open flags", value: t.openFlags, note: t.openFlags ? "Customer reports to review" : "No customer reports to review", icon: ICONS.flag, href: "/flags", alert: t.openFlags > 0 },
   ];
@@ -124,14 +124,14 @@ async function Analytics({ searchParams }: { searchParams: Promise<{ range?: str
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {shortcuts.map((c) => (
-            <Link key={c.label} href={c.href} className="group flex flex-col gap-3 rounded-3xl border border-line bg-card p-5 text-ink no-underline transition hover:border-tint-line hover:bg-tint">
+            <Link key={c.label} href={c.href} className="group flex flex-col gap-4 rounded-3xl border border-line bg-card p-6 text-ink no-underline transition hover:border-tint-line hover:bg-tint">
               <div className="flex items-center justify-between">
                 <span className="text-[14px] text-muted">{c.label}</span>
                 <span className="flex h-9 w-9 items-center justify-center rounded-[11px] border border-line bg-white text-brand">
                   <Icon path={c.icon} size={18} />
                 </span>
               </div>
-              <span className="text-[34px] font-light leading-none tracking-[-1px] tabular-nums">{c.value}</span>
+              <span className="text-[40px] font-light leading-none tracking-[-1px] tabular-nums">{c.value}</span>
               <span className={`flex items-center justify-between text-[13px] ${c.alert ? "font-medium text-bad" : "text-faint"}`}>
                 {c.note}
                 <span aria-hidden="true" className="text-brand-text opacity-0 transition group-hover:opacity-100">
