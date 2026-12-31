@@ -118,7 +118,7 @@ function AmcPlanForm({ plan, services, onDone }: { plan?: AmcPlanRow; services: 
           ))}
         </SelectField>
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Price (₹)" name="price" type="number" min={1} step={1} defaultValue={plan ? paiseToRupees(plan.pricePaise) : ""} errors={errs} required />
         <TextField label="Visits included" name="visitsPerYear" type="number" min={1} max={24} step={1} defaultValue={plan?.visitsPerYear ?? 3} errors={errs} required />
         <TextField label="Lasts (months)" name="durationMonths" type="number" min={1} max={36} step={1} defaultValue={plan?.durationMonths ?? 12} errors={errs} required />
