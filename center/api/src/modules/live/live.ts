@@ -21,6 +21,7 @@ import { env } from "../../lib/env.js";
 import { logger } from "../../lib/logger.js";
 import { isConnectionError } from "../../lib/background.js";
 import { requireStaff } from "../../middleware/auth.js";
+import { listOpenPlanRequests } from "../vendors/planRequests.js";
 
 const CHANNEL = "gizmocare_live";
 const streams = new Set<Response>();
@@ -212,6 +213,13 @@ export async function getNotifications(isAdmin: boolean, opts: { limit?: number;
     href: e.type === "COMPLAINED" ? "/complaints" : `/leads/${e.leadId}`,
     at: e.at.toISOString(),
   }));
+  // partners asking for a plan in their app: on the first unfiltered page, like account requests
+  if (!opts.before && !opts.kind) {
+    const asks = await listOpenPlanRequests(limit);
+    rows.push(
+      ...asks.map((r): NotificationRow => ({ id: r.id, tone: "info", title: "Plan request", body: `${r.vendorName} wants the ${r.planName} plan`, href: `/vendors/${r.vendorId}`, at: r.createdAt.toISOString() })),
+    );
+  }
   if (isAdmin && !opts.before && !opts.kind) {
     const pending = await db.select().from(staffUsers).where(and(eq(staffUsers.pendingApproval, true), isNotNull(staffUsers.emailVerifiedAt)));
     rows.push(

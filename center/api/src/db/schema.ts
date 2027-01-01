@@ -437,6 +437,30 @@ export const vendorSubscriptions = pgTable(
 );
 
 /**
+ * A partner asking, from their app, for a plan (or to switch to another one). The team sees it in Center and
+ * adds the plan after payment: that closes it (DONE). The partner can take it back (CANCELLED). One open at a time.
+ */
+export const planRequests = pgTable(
+  "plan_requests",
+  {
+    id: id(),
+    vendorId: uuid()
+      .notNull()
+      .references(() => vendors.id, { onDelete: "cascade" }),
+    planId: uuid()
+      .notNull()
+      .references(() => plans.id, { onDelete: "cascade" }),
+    status: text().$type<"OPEN" | "DONE" | "CANCELLED">().notNull().default("OPEN"),
+    closedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("plan_requests_one_open").on(t.vendorId).where(sql`${t.status} = 'OPEN'`),
+    check("plan_requests_status_valid", sql`${t.status} in ('OPEN', 'DONE', 'CANCELLED')`),
+  ],
+);
+
+/**
  * Every change to a vendor's points is one row here.
  * Balance = SUM(change) for the vendor. balanceAfter is a snapshot for easy reading/auditing.
  */
