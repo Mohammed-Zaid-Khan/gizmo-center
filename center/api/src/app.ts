@@ -2,7 +2,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type RequestHandler } from "express";
 import helmet from "helmet";
-import { DOCUMENT_TYPES, STORE_IMAGE_TYPES } from "@gizmocare/shared";
+import { DOCUMENT_TYPES, STORE_IMAGE_TYPES, VENDOR_AVATAR_TYPES } from "@gizmocare/shared";
 import { pinoHttp } from "pino-http";
 import { env, isProd } from "./lib/env.js";
 import { logger, safeError, safeRequest } from "./lib/logger.js";
@@ -37,7 +37,9 @@ const requireJsonForWrites: RequestHandler = (req, res, next) => {
   const isDocumentUpload = req.method === "PUT" && /^\/vendor\/documents\/[A-Z_]+$/.test(req.path) && Boolean(req.is([...DOCUMENT_TYPES]));
   // ...and staff uploading a store product photo (image types only; these also force a CORS check)
   const isProductPhoto = req.method === "PUT" && /^\/store-products\/[0-9a-f-]{36}\/image$/.test(req.path) && Boolean(req.is([...STORE_IMAGE_TYPES]));
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !req.is("application/json") && !isDocumentUpload && !isProductPhoto) {
+  // ...and a vendor's profile photo (image types only)
+  const isAvatar = req.method === "PUT" && req.path === "/vendor/avatar" && Boolean(req.is([...VENDOR_AVATAR_TYPES]));
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !req.is("application/json") && !isDocumentUpload && !isProductPhoto && !isAvatar) {
     res.status(415).json({ error: { code: "JSON_REQUIRED", message: "Send the request as JSON" } });
     return;
   }

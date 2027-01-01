@@ -23,6 +23,7 @@ export const toVendorMe = (v: VendorRow): VendorMe => ({
   status: v.status,
   language: v.language as AppLanguage,
   hasPassword: Boolean(v.passwordHash),
+  avatarVersion: v.avatarKey && v.avatarUpdatedAt ? String(v.avatarUpdatedAt.getTime()) : null,
 });
 
 export async function findVendorByPhone(phone: string) {

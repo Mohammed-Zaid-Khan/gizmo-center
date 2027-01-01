@@ -16,6 +16,14 @@ import {
   vendorPasswordLoginSchema,
   vendorPrefsSchema,
   vendorSetPasswordSchema,
+  vendorPhoneChangeSchema,
+  vendorPhoneOtpSchema,
+  vendorResetOtpSchema,
+  vendorResetPasswordSchema,
+  vendorSignupCheckSchema,
+  VENDOR_AVATAR_MAX_BYTES,
+  VENDOR_AVATAR_TYPES,
+  type VendorResetPasswordInput,
   type VendorClient,
   type VendorHome,
   type VendorOtpVerifyInput,
@@ -28,10 +36,11 @@ import { listDocuments, readDocumentFile, saveDocument } from "../documents/docu
 import { notifyLive } from "../live/live.js";
 import { countActiveJobs } from "../vendor-jobs/vendor-jobs.routes.js";
 import { getSettings } from "../../lib/settings.js";
-import { sendPrivateFile } from "../../lib/files.js";
+import { sendPrivateFile, sniffType, stripMetadata } from "../../lib/files.js";
+import { storage } from "../../lib/storage.js";
 import { audit } from "../../lib/audit.js";
 import { env, isProd } from "../../lib/env.js";
-import { AppError, conflict, notFound, unauthorized } from "../../lib/errors.js";
+import { AppError, badRequest, conflict, notFound, unauthorized } from "../../lib/errors.js";
 import { getBalance } from "../../lib/points.js";
 import { requireVendor, vendorTokenFrom } from "../../middleware/vendorAuth.js";
 import { validate } from "../../middleware/validate.js";
@@ -97,7 +106,7 @@ vendorAuthRouter.post("/verify", loginLimiter, validate({ body: vendorOtpVerifyS
 vendorAuthRouter.post("/password", loginLimiter, validate({ body: vendorPasswordLoginSchema }), async (req, res) => {
   const { phone, password, client } = res.locals.body as VendorPasswordLoginInput;
   const vendor = await verifyVendorPassword(phone, password);
-  if (!vendor) throw unauthorized("Mobile number or password is wrong. You can always log in with an SMS code instead.");
+  if (!vendor) throw unauthorized("Mobile number or password is wrong. If you forgot it, tap 'Forgot password?'.");
   if (vendor.status === "REJECTED") throw new AppError(403, "REJECTED", rejectedMessage);
   await startSession(req, res, vendor, client, "password");
 });
@@ -126,6 +135,39 @@ vendorAuthRouter.post("/signup/otp", sendLimiter, validate({ body: vendorSignupO
   if (await findVendorByPhone(phone)) throw conflict("This number is already registered. Log in instead.");
   await issueOtp(phone, "VENDOR_SIGNUP", req.ip);
   res.json({ ok: true, resendAfterSeconds: OTP_RESEND_SECONDS });
+});
+
+const wrongCode = "That code is wrong or has expired. Check the message, or ask for a new code.";
+const wrongCodeError = () => new AppError(401, "UNAUTHORIZED", wrongCode, { code: ["That code is wrong or has expired."] });
+
+/** Checks the sign-up code straight after the number is entered, before the long form. The code stays valid until the account is made. */
+vendorAuthRouter.post("/signup/check", loginLimiter, validate({ body: vendorSignupCheckSchema }), async (_req, res) => {
+  const { phone, code } = res.locals.body as { phone: string; code: string };
+  if (!(await checkOtp(phone, "VENDOR_SIGNUP", code, { keep: true }))) throw wrongCodeError();
+  res.json({ ok: true });
+});
+
+/* ---------- forgot password ---------- */
+
+vendorAuthRouter.post("/reset/otp", sendLimiter, validate({ body: vendorResetOtpSchema }), async (req, res) => {
+  const { phone } = res.locals.body as { phone: string };
+  const vendor = await findVendorByPhone(phone);
+  if (!vendor) throw notFound("This number isn't registered with GizmoCare. Check the number, or sign up as a partner.");
+  if (vendor.status === "REJECTED") throw new AppError(403, "REJECTED", rejectedMessage);
+  await issueOtp(phone, "VENDOR_RESET", req.ip);
+  res.json({ ok: true, resendAfterSeconds: OTP_RESEND_SECONDS });
+});
+
+/** The code and a new password: saves it, logs out every other phone and logs this one in. */
+vendorAuthRouter.post("/reset", loginLimiter, validate({ body: vendorResetPasswordSchema }), async (req, res) => {
+  const { phone, code, password, client } = res.locals.body as VendorResetPasswordInput;
+  const vendor = await findVendorByPhone(phone);
+  if (!vendor || !(await checkOtp(phone, "VENDOR_RESET", code))) throw wrongCodeError();
+  if (vendor.status === "REJECTED") throw new AppError(403, "REJECTED", rejectedMessage);
+  await setVendorPassword(vendor.id, password);
+  await deleteOtherVendorSessions(vendor.id);
+  await audit(db, { vendorId: vendor.id, entity: "vendor", entityId: vendor.id, action: "vendor_password_reset", data: {} });
+  await startSession(req, res, (await findVendorByPhone(phone))!, client, "otp");
 });
 
 /** Checks the code, creates the vendor (PENDING, source APP) and logs them in, so they can upload documents. */
@@ -219,6 +261,64 @@ vendorMeRouter.patch("/prefs", validate({ body: vendorPrefsSchema }), async (_re
   const { language } = res.locals.body as { language: string };
   await db.update(vendors).set({ language, updatedAt: new Date() }).where(eq(vendors.id, me.id));
   res.json({ vendor: { ...me, language } });
+});
+
+/* ---------- changing the mobile number ---------- */
+
+vendorMeRouter.post("/phone/otp", sendLimiter, validate({ body: vendorPhoneOtpSchema }), async (req, res) => {
+  const me = res.locals.vendor!;
+  const { phone } = res.locals.body as { phone: string };
+  if (phone === me.phone) throw conflict("This is already your number.");
+  if (await findVendorByPhone(phone)) throw conflict("This number is already used by another GizmoCare account.");
+  await issueOtp(phone, "VENDOR_PHONE", req.ip);
+  res.json({ ok: true, resendAfterSeconds: OTP_RESEND_SECONDS });
+});
+
+/** The code sent to the new number proves it; then it becomes the login number. */
+vendorMeRouter.post("/phone", loginLimiter, validate({ body: vendorPhoneChangeSchema }), async (_req, res) => {
+  const me = res.locals.vendor!;
+  const { phone, code } = res.locals.body as { phone: string; code: string };
+  if (!(await checkOtp(phone, "VENDOR_PHONE", code))) throw wrongCodeError();
+  if (await findVendorByPhone(phone)) throw conflict("This number is already used by another GizmoCare account.");
+  await db.update(vendors).set({ phone, updatedAt: new Date() }).where(eq(vendors.id, me.id)); // a race with another account hits the unique index (409)
+  await audit(db, { vendorId: me.id, entity: "vendor", entityId: me.id, action: "vendor_phone_changed", data: { fromLast4: me.phone.slice(-4), toLast4: phone.slice(-4) } });
+  await notifyLive({ kind: "vendor", vendorId: me.id });
+  res.json({ vendor: { ...me, phone } });
+});
+
+/* ---------- profile photo ---------- */
+
+/** PUT /vendor/avatar — the picture itself is the body (JPG, PNG or WebP, 50 KB at most). Let through the JSON-only guard in app.ts. */
+vendorMeRouter.put("/avatar", express.raw({ type: [...VENDOR_AVATAR_TYPES], limit: VENDOR_AVATAR_MAX_BYTES + 512 }), async (req, res) => {
+  const me = res.locals.vendor!;
+  const body: unknown = req.body;
+  if (!Buffer.isBuffer(body) || body.length === 0) throw badRequest("Choose a photo.");
+  if (body.length > VENDOR_AVATAR_MAX_BYTES) throw new AppError(413, "TOO_LARGE", "The photo is too big. Use one under 50 KB.");
+  const type = sniffType(body);
+  if (!type || type === "application/pdf") throw badRequest("The photo must be a JPG, PNG or WebP picture.");
+  const key = storage.newKey("vendor-avatars");
+  await storage.put(key, stripMetadata(body, type));
+  const [before] = await db.select({ key: vendors.avatarKey }).from(vendors).where(eq(vendors.id, me.id));
+  const now = new Date();
+  const [row] = await db.update(vendors).set({ avatarKey: key, avatarUpdatedAt: now, updatedAt: now }).where(eq(vendors.id, me.id)).returning();
+  if (before?.key) await storage.remove(before.key).catch(() => undefined);
+  res.json({ vendor: toVendorMe(row!) });
+});
+
+vendorMeRouter.get("/avatar", async (_req, res) => {
+  const [row] = await db.select({ key: vendors.avatarKey }).from(vendors).where(eq(vendors.id, res.locals.vendor!.id));
+  if (!row?.key) throw notFound("No profile photo.");
+  const data = await storage.get(row.key);
+  if (!data) throw notFound("No profile photo.");
+  sendPrivateFile(res, data, sniffType(data) ?? "image/jpeg");
+});
+
+vendorMeRouter.delete("/avatar", async (_req, res) => {
+  const me = res.locals.vendor!;
+  const [before] = await db.select({ key: vendors.avatarKey }).from(vendors).where(eq(vendors.id, me.id));
+  const [row] = await db.update(vendors).set({ avatarKey: null, avatarUpdatedAt: null, updatedAt: new Date() }).where(eq(vendors.id, me.id)).returning();
+  if (before?.key) await storage.remove(before.key).catch(() => undefined);
+  res.json({ vendor: toVendorMe(row!) });
 });
 
 /** "Log out of all devices" (e.g. a lost phone). */

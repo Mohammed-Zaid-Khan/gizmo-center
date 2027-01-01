@@ -205,6 +205,9 @@ export const vendors = pgTable(
     source: vendorSource().notNull().default("CENTER"),
     /** App language; only "en" until translations are checked (see packages/i18n). */
     language: text().notNull().default("en"),
+    /** profile photo (50 KB at most), in private storage */
+    avatarKey: text(),
+    avatarUpdatedAt: timestamp({ withTimezone: true }),
     lastLoginAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
@@ -322,7 +325,7 @@ export const otpCodes = pgTable(
   {
     id: id(),
     phone: text().notNull(),
-    purpose: text().notNull(), // VENDOR_LOGIN, VENDOR_SIGNUP, CUSTOMER_LOGIN
+    purpose: text().notNull(), // VENDOR_LOGIN, VENDOR_SIGNUP, VENDOR_RESET, VENDOR_PHONE, CUSTOMER_LOGIN
     codeHash: text().notNull(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     attempts: integer().notNull().default(0),

@@ -33,7 +33,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   }
   if (err?.type === "entity.too.large") {
     const upload = req.path.startsWith("/vendor/documents/");
-    res.status(413).json({ error: { code: "TOO_LARGE", message: upload ? "The file is too big. Use a file under 8 MB." : "That's too much to send at once." } });
+    const avatar = req.path === "/vendor/avatar";
+    res.status(413).json({ error: { code: "TOO_LARGE", message: avatar ? "The photo is too big. Use one under 50 KB." : upload ? "The file is too big. Use a file under 8 MB." : "That's too much to send at once." } });
     return;
   }
   const pg = pgError(err);

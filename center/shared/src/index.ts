@@ -957,6 +957,32 @@ export const vendorSetPasswordSchema = z.object({
 
 export const vendorPrefsSchema = z.object({ language: z.enum(APP_LANGUAGES) });
 
+const vendorCode = z
+  .string()
+  .trim()
+  .regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), `Enter the ${OTP_LENGTH}-digit code`);
+
+/** Forgot password: a code to the registered number, then the code and a new password (logs them in). */
+export const vendorResetOtpSchema = z.object({ phone: phoneSchema });
+export const vendorResetPasswordSchema = z.object({
+  phone: phoneSchema,
+  code: vendorCode,
+  password: vendorSetPasswordSchema.shape.password,
+  client: z.enum(VENDOR_CLIENTS).default("web"),
+});
+export type VendorResetPasswordInput = z.infer<typeof vendorResetPasswordSchema>;
+
+/** Sign-up: check the code right after the number is entered (it is used up when the account is created). */
+export const vendorSignupCheckSchema = z.object({ phone: phoneSchema, code: vendorCode });
+
+/** Changing the mobile number from the profile: a code to the new number proves it. */
+export const vendorPhoneOtpSchema = z.object({ phone: phoneSchema });
+export const vendorPhoneChangeSchema = z.object({ phone: phoneSchema, code: vendorCode });
+
+/** Profile photo: a small square picture (the app shrinks it first). */
+export const VENDOR_AVATAR_MAX_BYTES = 50 * 1024;
+export const VENDOR_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
 /** The logged-in vendor, as the vendor apps see themselves. */
 export type VendorMe = {
   id: string;
@@ -968,6 +994,8 @@ export type VendorMe = {
   status: VendorStatus;
   language: AppLanguage;
   hasPassword: boolean;
+  /** changes whenever the profile photo changes (null: no photo); add it to the photo's address so a new one shows */
+  avatarVersion: string | null;
 };
 
 /** Home screen numbers. Filled in more in later vendor steps. */
