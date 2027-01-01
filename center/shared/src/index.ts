@@ -964,7 +964,11 @@ export type VendorHome = {
   source: VendorSource;
   documents: VendorDocument[];
   pointsBalance: number;
-  activePlan: { name: string; endsAt: string } | null;
+  /**
+   * The running plan. pointsUsed = points spent on leads since it started; used + balance is shown as the total,
+   * so "196 of 280 used" always matches "84 points left", even after a recharge.
+   */
+  activePlan: { name: string; startsAt: string; endsAt: string; pointsUsed: number } | null;
   serviceNames: string[];
   areaNames: string[];
   /** jobs given to this vendor that aren't completed yet */
@@ -1049,6 +1053,14 @@ export const documentsAllApproved = (docs: Pick<VendorDocument, "kind" | "status
 export const VENDOR_JOB_VIEWS = ["active", "done"] as const;
 export type VendorJobView = (typeof VENDOR_JOB_VIEWS)[number];
 export const vendorJobsQuerySchema = z.object({ view: z.enum(VENDOR_JOB_VIEWS).default("active") });
+
+/** The Leads tab: every job sent to the vendor between two days (India time, both included), at most about 13 months. */
+const isoDay = z.iso.date({ error: "Use a date like 2026-12-31" });
+export const vendorJobsRangeQuerySchema = z
+  .object({ from: isoDay, to: isoDay })
+  .refine((q) => q.from <= q.to, { message: "The start date must be on or before the end date", path: ["to"] })
+  .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= 400, { message: "Pick at most about 13 months", path: ["from"] });
+export type VendorJobsRangeQuery = z.infer<typeof vendorJobsRangeQuerySchema>;
 
 /** A job in the vendor's list. Built from toVendorLeadView(), so contact details follow rule 12. */
 export type VendorJobItem = VendorLeadView & {

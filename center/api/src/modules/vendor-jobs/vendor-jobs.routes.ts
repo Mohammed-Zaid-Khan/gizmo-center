@@ -7,12 +7,13 @@
  * - history without staff names or internal notes.
  */
 import { Router } from "express";
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import {
   billSchema,
   flagCreateSchema,
   jobActionSchema,
   vendorJobsQuerySchema,
+  vendorJobsRangeQuerySchema,
   vendorJobTechnicianSchema,
   vendorPaymentSchema,
   type BillInput,
@@ -22,6 +23,7 @@ import {
   type VendorJobEvent,
   type VendorJobItem,
   type VendorJobView,
+  type VendorJobsRangeQuery,
   type VendorPaymentInput,
 } from "@gizmocare/shared";
 import { db } from "../../db/client.js";
@@ -92,6 +94,20 @@ export async function listVendorJobs(vendorId: string, view: VendorJobView): Pro
   return rows.map((r) => toItem(r, vendorId));
 }
 
+/**
+ * Jobs sent to this vendor between two days, India time (the Leads tab). Newest first.
+ * "Sent" = when the lead was transferred to them (assignedAt).
+ */
+export async function listVendorJobsInRange(vendorId: string, { from, to }: VendorJobsRangeQuery): Promise<VendorJobItem[]> {
+  const start = new Date(`${from}T00:00:00+05:30`);
+  const end = new Date(new Date(`${to}T00:00:00+05:30`).getTime() + 86_400_000);
+  const rows = await baseQuery()
+    .where(and(mine(vendorId), gte(leads.assignedAt, start), lt(leads.assignedAt, end)))
+    .orderBy(desc(leads.assignedAt))
+    .limit(2000);
+  return rows.map((r) => toItem(r, vendorId));
+}
+
 export async function countActiveJobs(vendorId: string) {
   const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(leads).where(and(mine(vendorId), ne(leads.jobStatus, "COMPLETED")));
   return r?.n ?? 0;
@@ -154,6 +170,11 @@ vendorJobsRouter.use(requireVendor);
 vendorJobsRouter.get("/", validate({ query: vendorJobsQuerySchema }), async (_req, res) => {
   const { view } = res.locals.query as { view: VendorJobView };
   res.json({ jobs: await listVendorJobs(res.locals.vendor!.id, view) });
+});
+
+/** GET /vendor/jobs/range?from=2026-12-01&to=2026-12-31 (before "/:id", which would take "range" as an id) */
+vendorJobsRouter.get("/range", validate({ query: vendorJobsRangeQuerySchema }), async (_req, res) => {
+  res.json({ jobs: await listVendorJobsInRange(res.locals.vendor!.id, res.locals.query as VendorJobsRangeQuery) });
 });
 
 vendorJobsRouter.get("/:id", async (req, res) => {

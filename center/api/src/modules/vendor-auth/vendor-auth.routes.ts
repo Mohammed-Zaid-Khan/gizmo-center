@@ -1,6 +1,6 @@
 import express, { Router, type CookieOptions, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import {
   DOCUMENT_KINDS,
   DOCUMENT_MAX_BYTES,
@@ -22,7 +22,7 @@ import {
   type VendorPasswordLoginInput,
 } from "@gizmocare/shared";
 import { db } from "../../db/client.js";
-import { areas, plans, services, vendorAreas, vendorPushTokens, vendors, vendorServices, vendorSubscriptions } from "../../db/schema.js";
+import { areas, plans, pointsLedger, services, vendorAreas, vendorPushTokens, vendors, vendorServices, vendorSubscriptions } from "../../db/schema.js";
 import { assertAreasExist, assertServicesExist } from "../../lib/checks.js";
 import { listDocuments, readDocumentFile, saveDocument } from "../documents/documents.service.js";
 import { notifyLive } from "../live/live.js";
@@ -175,7 +175,7 @@ vendorMeRouter.get("/home", async (_req, res) => {
   const [balance, plan, svc, ars, documents, row, activeJobs] = await Promise.all([
     getBalance(db, me.id),
     db
-      .select({ name: plans.name, endsAt: vendorSubscriptions.endsAt })
+      .select({ name: plans.name, startsAt: vendorSubscriptions.startsAt, endsAt: vendorSubscriptions.endsAt })
       .from(vendorSubscriptions)
       .innerJoin(plans, eq(plans.id, vendorSubscriptions.planId))
       .where(and(eq(vendorSubscriptions.vendorId, me.id), eq(vendorSubscriptions.status, "ACTIVE")))
@@ -187,12 +187,19 @@ vendorMeRouter.get("/home", async (_req, res) => {
     countActiveJobs(me.id),
   ]);
   const { supportPhone } = await getSettings();
+  // points spent on leads since the plan started (lead charges are negative changes)
+  const used = plan[0]
+    ? await db
+        .select({ n: sql<number>`coalesce(-sum(${pointsLedger.change}), 0)::int` })
+        .from(pointsLedger)
+        .where(and(eq(pointsLedger.vendorId, me.id), eq(pointsLedger.reason, "LEAD_TRANSFER"), gte(pointsLedger.createdAt, plan[0].startsAt)))
+    : [];
   const home: VendorHome = {
     vendor: me,
     source: row[0]!.source,
     documents,
     pointsBalance: balance,
-    activePlan: plan[0] ? { name: plan[0].name, endsAt: plan[0].endsAt.toISOString() } : null,
+    activePlan: plan[0] ? { name: plan[0].name, startsAt: plan[0].startsAt.toISOString(), endsAt: plan[0].endsAt.toISOString(), pointsUsed: Math.max(0, used[0]?.n ?? 0) } : null,
     serviceNames: svc.map((s) => s.name),
     areaNames: ars.map((a) => a.name),
     activeJobs,
