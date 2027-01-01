@@ -132,6 +132,7 @@ export const en = {
     chipDone: "Done",
     stillOpen: "{title}, from {date}, is still open",
     showMore: "Show {count} more",
+    pointsUsed: "{points} pts",
     empty: "No leads in these days.",
     emptyFilter: "None of these leads are in this list.",
     chooseDates: "Choose dates",
@@ -217,6 +218,7 @@ export const en = {
     call: "Call",
     address: "Address",
     openMap: "Open in Maps",
+    map: "Map",
     pointsCharged: "{points} points were used for this job.",
     status: {
       SCHEDULED: "Visit pending",

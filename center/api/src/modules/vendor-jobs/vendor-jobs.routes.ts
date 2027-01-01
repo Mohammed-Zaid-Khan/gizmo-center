@@ -62,6 +62,8 @@ const jobSelect = {
   technicianId: leads.vendorTechnicianId,
   technicianName: vendorTechnicians.name,
   amcContractId: leads.amcContractId,
+  // the latest points charge for this lead to its vendor
+  pointsUsed: sql<number | null>`(select -pl.change from points_ledger pl where pl.lead_id = ${leads.id} and pl.vendor_id = ${leads.assignedVendorId} and pl.reason = 'LEAD_TRANSFER' order by pl.created_at desc limit 1)`,
 };
 
 const baseQuery = () =>
@@ -83,6 +85,7 @@ function toItem(r: Row, vendorId: string): VendorJobItem {
     assignedAt: iso(r.assignedAt)!,
     billTotalPaise: r.billTotalPaise ?? r.vendorAmountPaise ?? null,
     contactedAt: iso(r.contactedAt),
+    pointsUsed: r.pointsUsed === null ? null : Number(r.pointsUsed),
     technicianId: r.technicianId ?? null,
     technicianName: r.technicianName ?? null,
   };

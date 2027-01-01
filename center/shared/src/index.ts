@@ -1087,6 +1087,8 @@ export type VendorJobItem = VendorLeadView & {
   billTotalPaise: number | null;
   /** when the vendor first called the customer from the app: Transferred → In progress */
   contactedAt: string | null;
+  /** points this lead cost the vendor (null for AMC visits and older leads without a record) */
+  pointsUsed: number | null;
 };
 
 /** What the vendor sees in a job's history: no staff names, no internal notes. */
