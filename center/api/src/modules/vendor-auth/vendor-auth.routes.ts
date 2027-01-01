@@ -1,5 +1,5 @@
 import express, { Router, type CookieOptions, type Request, type Response } from "express";
-import { rateLimit } from "express-rate-limit";
+import { limiter } from "../../lib/rateLimits.js";
 import { and, eq, gte, sql } from "drizzle-orm";
 import {
   DOCUMENT_KINDS,
@@ -49,18 +49,9 @@ import {
 
 const cookieOptions: CookieOptions = { httpOnly: true, secure: isProd, sameSite: "lax", path: "/" };
 
-const limiter = (limit: number, message: string) =>
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    message: { error: { code: "TOO_MANY_ATTEMPTS", message } },
-  });
 // tests send many codes from one address; the per-number limits (otp.service) still apply there
-const NETWORK_LIMIT = env.NODE_ENV === "test" ? 100 : 20;
-const sendLimiter = limiter(NETWORK_LIMIT, "Too many code requests from this network. Try again in 15 minutes.");
-const loginLimiter = limiter(NETWORK_LIMIT, "Too many login attempts. Try again in 15 minutes.");
+const sendLimiter = limiter({ windowMinutes: 15, limit: 20, testLimit: 100, message: "Too many code requests from this network. Try again in 15 minutes." });
+const loginLimiter = limiter({ windowMinutes: 15, limit: 20, testLimit: 100, message: "Too many login attempts. Try again in 15 minutes." });
 
 const rejectedMessage = "Your application wasn't approved, so this account can't log in. Please call GizmoCare if you think this is a mistake.";
 

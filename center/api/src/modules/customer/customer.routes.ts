@@ -1,5 +1,5 @@
 import { Router, type CookieOptions } from "express";
-import { rateLimit } from "express-rate-limit";
+import { limiter } from "../../lib/rateLimits.js";
 import { and, asc, desc, eq } from "drizzle-orm";
 import {
   bookingRef,
@@ -47,20 +47,13 @@ import { createCustomerSession, CUSTOMER_COOKIE, customerMe, deleteCustomerSessi
 
 const cookieOptions: CookieOptions = { httpOnly: true, secure: isProd, sameSite: "lax", path: "/" };
 
-const limiter = (windowMinutes: number, limit: number, message: string) =>
-  rateLimit({
-    windowMs: windowMinutes * 60 * 1000,
-    limit: env.NODE_ENV === "test" ? 200 : limit,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    message: { error: { code: "TOO_MANY_ATTEMPTS", message } },
-  });
-const sendLimiter = limiter(15, 20, "Too many code requests from this network. Try again in 15 minutes.");
-const verifyLimiter = limiter(15, 20, "Too many tries. Try again in 15 minutes.");
+const limit = (windowMinutes: number, max: number, message: string) => limiter({ windowMinutes, limit: max, testLimit: 200, message });
+const sendLimiter = limit(15, 20, "Too many code requests from this network. Try again in 15 minutes.");
+const verifyLimiter = limit(15, 20, "Too many tries. Try again in 15 minutes.");
 function verifyLimiterLoose() {
-  return limiter(15, 120, "Too many requests. Try again in a few minutes.");
+  return limit(15, 120, "Too many requests. Try again in a few minutes.");
 }
-const bookingLimiter = limiter(60, 10, "Too many bookings from this network. Please call us to book.");
+const bookingLimiter = limit(60, 10, "Too many bookings from this network. Please call us to book.");
 
 /* ---------- /public: what the website shows before anyone logs in ---------- */
 
@@ -279,7 +272,7 @@ customerRouter.patch("/me", validate({ body: customerProfileSchema }), async (_r
 
 /* ---------- online payment (customer Step 3) ---------- */
 
-const payLimiter = limiter(15, 30, "Too many payment attempts. Try again in a few minutes.");
+const payLimiter = limit(15, 30, "Too many payment attempts. Try again in a few minutes.");
 
 /** Opens a payment for the bill's exact total. The website then shows the provider's payment window. */
 customerRouter.post("/bookings/:id/pay", payLimiter, async (req, res) => {

@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type CookieOptions } from "express";
-import { rateLimit } from "express-rate-limit";
+import { limiter } from "../../lib/rateLimits.js";
 import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -64,7 +64,7 @@ async function readGoogleUser(code: string, flow: z.infer<typeof flowSchema>) {
 }
 
 export const googleRouter = Router();
-googleRouter.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }));
+googleRouter.use(limiter({ windowMinutes: 15, limit: 30, message: "Too many sign-in tries. Try again in 15 minutes." }));
 
 googleRouter.get("/", (req, res) => {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return res.redirect(toLogin("off"));
