@@ -83,7 +83,7 @@ describe("suggestions", () => {
     assert.deepEqual(delta.blockers, ["NO_ACTIVE_PLAN", "NOT_ENOUGH_POINTS"], "no plan and no points");
     const low = s.vendors.find((x) => x.businessName === "Low AC")!;
     assert.deepEqual(low.blockers, ["NOT_ENOUGH_POINTS"]);
-    assert.match(low.reason, /Has 5 points, needs 20/);
+    assert.match(low.reason, /Has 5 credits, needs 20/);
     assert.equal(s.technicians.length, 1);
     assert.equal(s.technicians[0]!.jobsThatDay, 0);
   });
@@ -266,6 +266,6 @@ describe("a lead taken back from a vendor", () => {
     const list = (await suggestions(lead.id)).vendors;
     const at = list.findIndex((x) => x.id === v["Again AC"]);
     assert.ok(list.every((x, i) => i < at === (x.eligible && !x.hadThisLead)), "after everyone else who can take it, before the blocked");
-    assert.match(list[at]!.reason, /takes points again/);
+    assert.match(list[at]!.reason, /takes credits again/);
   });
 });
