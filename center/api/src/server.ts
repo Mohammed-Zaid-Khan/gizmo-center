@@ -1,5 +1,5 @@
 import { createApp } from "./app.js";
-import { pool } from "./db/client.js";
+import { pool, warmPool } from "./db/client.js";
 import { env } from "./lib/env.js";
 import { logger } from "./lib/logger.js";
 import { isConnectionError } from "./lib/background.js";
@@ -8,6 +8,8 @@ import { startLiveListener, stopLiveListener } from "./modules/live/live.js";
 
 const server = createApp().listen(env.PORT, () => {
   logger.info(`GizmoCare API running on http://localhost:${env.PORT}`);
+  // open database connections now, so the first screens don't wait for them
+  void warmPool();
 });
 
 // Background jobs: lead timers, alerts, plan expiry, cleanup (list in lib/jobs.ts)

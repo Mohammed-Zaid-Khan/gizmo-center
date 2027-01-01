@@ -1,6 +1,6 @@
 import express, { Router, type CookieOptions, type Request, type Response } from "express";
 import { limiter } from "../../lib/rateLimits.js";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   DOCUMENT_KINDS,
   DOCUMENT_MAX_BYTES,
@@ -163,7 +163,8 @@ vendorMeRouter.get("/me", (_req, res) => {
 
 vendorMeRouter.get("/home", async (_req, res) => {
   const me = res.locals.vendor!;
-  const [balance, plan, svc, ars, documents, row, activeJobs] = await Promise.all([
+  // one round of queries at once: the database is far away, so each extra round adds about a quarter second
+  const [balance, plan, svc, ars, documents, row, activeJobs, settings, used] = await Promise.all([
     getBalance(db, me.id),
     db
       .select({ name: plans.name, startsAt: vendorSubscriptions.startsAt, endsAt: vendorSubscriptions.endsAt })
@@ -176,15 +177,20 @@ vendorMeRouter.get("/home", async (_req, res) => {
     listDocuments(me.id),
     db.select({ source: vendors.source }).from(vendors).where(eq(vendors.id, me.id)),
     countActiveJobs(me.id),
+    getSettings(),
+    // points spent on leads since the active plan started (lead charges are negative changes; no plan → 0)
+    db
+      .select({ n: sql<number>`coalesce(-sum(${pointsLedger.change}), 0)::int` })
+      .from(pointsLedger)
+      .where(
+        and(
+          eq(pointsLedger.vendorId, me.id),
+          eq(pointsLedger.reason, "LEAD_TRANSFER"),
+          sql`${pointsLedger.createdAt} >= (select ${vendorSubscriptions.startsAt} from ${vendorSubscriptions} where ${vendorSubscriptions.vendorId} = ${me.id} and ${vendorSubscriptions.status} = 'ACTIVE' limit 1)`,
+        ),
+      ),
   ]);
-  const { supportPhone } = await getSettings();
-  // points spent on leads since the plan started (lead charges are negative changes)
-  const used = plan[0]
-    ? await db
-        .select({ n: sql<number>`coalesce(-sum(${pointsLedger.change}), 0)::int` })
-        .from(pointsLedger)
-        .where(and(eq(pointsLedger.vendorId, me.id), eq(pointsLedger.reason, "LEAD_TRANSFER"), gte(pointsLedger.createdAt, plan[0].startsAt)))
-    : [];
+  const { supportPhone } = settings;
   const home: VendorHome = {
     vendor: me,
     source: row[0]!.source,
