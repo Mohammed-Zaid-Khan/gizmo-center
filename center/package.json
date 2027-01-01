@@ -5,6 +5,8 @@
     "dev": "pnpm --parallel --filter @gizmocare/api --filter center-web dev",
     "api": "pnpm --filter @gizmocare/api dev",
     "center": "pnpm --filter center-web dev",
+    "vendor": "pnpm --dir vendor-web dev",
+    "vendor:app": "pnpm --dir vendor-mobile start",
     "build": "pnpm --filter @gizmocare/api build && pnpm --filter center-web build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter center-web lint",
