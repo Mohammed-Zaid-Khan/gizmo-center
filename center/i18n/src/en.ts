@@ -340,6 +340,8 @@ export const en = {
     buy: "Plans",
     buyHelp: "To buy a plan or recharge, call GizmoCare. Paying in the app is coming soon.",
     planLine: "{points} credits · {days} days",
+    planLineAdded: "{total} credits this plan ({points} + {added} added) · {days} days",
+    subtitle: "{count} credits left",
     callToBuy: "Call GizmoCare to buy",
     history: "Credits history",
     noHistory: "No credit changes yet.",
