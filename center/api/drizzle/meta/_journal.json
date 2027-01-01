@@ -78,6 +78,13 @@
       "when": 1798622849715,
       "tag": "0010_vendor_complaints",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798784282711,
+      "tag": "0011_vendor_job_progress",
+      "breakpoints": true
     }
   ]
 }

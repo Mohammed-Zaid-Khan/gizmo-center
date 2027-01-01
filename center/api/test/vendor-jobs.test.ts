@@ -161,3 +161,49 @@ describe("paused vendors", () => {
     assert.equal((await beta.post(`/vendor/jobs/${id}/stage`).send({ action: "FIXED_ON_SPOT" })).status, 200);
   });
 });
+
+describe("transferred → in progress → completed", () => {
+  it("calling the customer starts the job; one tap completes it with what they charged", async () => {
+    const id = await transferredTo("Alpha");
+    const item = () => alpha.get("/vendor/jobs?view=all").then((r) => r.body.jobs.find((j: { id: string }) => j.id === id));
+    assert.equal((await item()).contactedAt, null, "a new job is waiting for a call");
+
+    const early = await alpha.post(`/vendor/jobs/${id}/complete`).send({});
+    assert.equal(early.status, 409, "can't complete before calling the customer");
+    assert.match(early.body.error.message, /Call the customer first/);
+
+    const called = await alpha.post(`/vendor/jobs/${id}/called`).send({});
+    assert.equal(called.status, 200);
+    const firstCall = called.body.job.contactedAt;
+    assert.ok(firstCall);
+    await alpha.post(`/vendor/jobs/${id}/called`).send({});
+    assert.equal((await item()).contactedAt, firstCall, "calling again keeps the first call");
+    assert.equal((await beta.post(`/vendor/jobs/${id}/called`).send({})).status, 404, "not another vendor's job");
+
+    assert.equal((await alpha.post(`/vendor/jobs/${id}/complete`).send({ amountRupees: -5 })).status, 400);
+    const done = await alpha.post(`/vendor/jobs/${id}/complete`).send({ amountRupees: 850, note: "Replaced the fan capacitor" });
+    assert.equal(done.status, 200);
+    const job: VendorJobDetail = done.body.job;
+    assert.equal(job.jobStatus, "COMPLETED");
+    assert.equal(job.billTotalPaise, 85000, "the amount feeds You earned");
+    assert.deepEqual(
+      job.events.slice(0, 2).map((e) => e.type),
+      ["JOB_COMPLETED", "CUSTOMER_CALLED"],
+    );
+    assert.equal(job.events[0]!.amountPaise, 85000);
+    assert.equal((await alpha.post(`/vendor/jobs/${id}/complete`).send({})).status, 409, "only once");
+
+    // Center's lead history shows both steps
+    const lead = (await agent.get(`/leads/${id}`)).body.lead as LeadDetail;
+    const types = lead.events.map((e) => e.type);
+    assert.ok(types.includes("CUSTOMER_CALLED") && types.includes("JOB_COMPLETED"));
+  });
+
+  it("the amount is optional", async () => {
+    const id = await transferredTo("Alpha");
+    await alpha.post(`/vendor/jobs/${id}/called`).send({});
+    const done = await alpha.post(`/vendor/jobs/${id}/complete`).send({});
+    assert.equal(done.status, 200);
+    assert.equal(done.body.job.billTotalPaise, null);
+  });
+});

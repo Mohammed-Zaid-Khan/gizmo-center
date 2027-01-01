@@ -12,6 +12,7 @@ import {
   billSchema,
   flagCreateSchema,
   jobActionSchema,
+  vendorJobCompleteSchema,
   vendorJobsQuerySchema,
   vendorJobsRangeQuerySchema,
   vendorJobTechnicianSchema,
@@ -21,6 +22,7 @@ import {
   type JobStatus,
   type VendorJobDetail,
   type VendorJobEvent,
+  type VendorJobCompleteInput,
   type VendorJobItem,
   type VendorJobView,
   type VendorJobsRangeQuery,
@@ -43,6 +45,8 @@ const jobSelect = {
   status: leads.status,
   assignedVendorId: leads.assignedVendorId,
   jobStatus: leads.jobStatus,
+  contactedAt: leads.contactedAt,
+  vendorAmountPaise: leads.vendorAmountPaise,
   assignedAt: leads.assignedAt,
   problemText: leads.problemText,
   requestedDate: leads.requestedDate,
@@ -77,7 +81,8 @@ function toItem(r: Row, vendorId: string): VendorJobItem {
     ...toVendorLeadView(r, vendorId),
     jobStatus: r.jobStatus as JobStatus,
     assignedAt: iso(r.assignedAt)!,
-    billTotalPaise: r.billTotalPaise ?? null,
+    billTotalPaise: r.billTotalPaise ?? r.vendorAmountPaise ?? null,
+    contactedAt: iso(r.contactedAt),
     technicianId: r.technicianId ?? null,
     technicianName: r.technicianName ?? null,
   };
@@ -86,11 +91,12 @@ function toItem(r: Row, vendorId: string): VendorJobItem {
 const mine = (vendorId: string) => and(eq(leads.status, "TRANSFERRED"), eq(leads.assignedVendorId, vendorId));
 
 export async function listVendorJobs(vendorId: string, view: VendorJobView): Promise<VendorJobItem[]> {
+  const status = view === "active" ? ne(leads.jobStatus, "COMPLETED") : view === "done" ? eq(leads.jobStatus, "COMPLETED") : undefined;
   const rows = await baseQuery()
-    .where(and(mine(vendorId), view === "active" ? ne(leads.jobStatus, "COMPLETED") : eq(leads.jobStatus, "COMPLETED")))
-    // active: soonest visit first; done: newest first
+    .where(and(mine(vendorId), status))
+    // active: soonest visit first; done and all: newest first
     .orderBy(...(view === "active" ? [leads.requestedDate, leads.timeSlot] : [desc(leads.assignedAt)]))
-    .limit(view === "active" ? 200 : 50);
+    .limit(view === "active" ? 200 : view === "all" ? 500 : 50);
   return rows.map((r) => toItem(r, vendorId));
 }
 
@@ -113,7 +119,7 @@ export async function countActiveJobs(vendorId: string) {
   return r?.n ?? 0;
 }
 
-const VENDOR_EVENT_TYPES = ["TRANSFERRED", "JOB_UPDATED", "BILL_SAVED", "PAID", "FLAGGED", "TECH_ASSIGNED"] as const;
+const VENDOR_EVENT_TYPES = ["TRANSFERRED", "JOB_UPDATED", "BILL_SAVED", "PAID", "FLAGGED", "TECH_ASSIGNED", "CUSTOMER_CALLED", "JOB_COMPLETED"] as const;
 
 export async function getVendorJob(vendorId: string, leadId: string): Promise<VendorJobDetail> {
   const [r] = await baseQuery().where(and(eq(leads.id, leadId), mine(vendorId)));
@@ -155,8 +161,13 @@ export async function getVendorJob(vendorId: string, leadId: string): Promise<Ve
         by: e.actorVendorId === vendorId ? "you" : "gizmocare",
         action: e.type === "JOB_UPDATED" ? (e.payload.action as VendorJobEvent["action"]) : null,
         // only notes vendors wrote themselves or job notes; never staff-only notes (those are NOTE events, not shown)
-        note: e.type === "JOB_UPDATED" || e.type === "FLAGGED" ? ((e.payload.note ?? e.payload.reason ?? null) as string | null) : null,
-        amountPaise: e.type === "BILL_SAVED" || e.type === "PAID" ? Number(e.payload.totalPaise) : null,
+        note: e.type === "JOB_UPDATED" || e.type === "FLAGGED" || e.type === "JOB_COMPLETED" ? ((e.payload.note ?? e.payload.reason ?? null) as string | null) : null,
+        amountPaise:
+          e.type === "BILL_SAVED" || e.type === "PAID"
+            ? Number(e.payload.totalPaise)
+            : e.type === "JOB_COMPLETED" && typeof e.payload.amountPaise === "number"
+              ? e.payload.amountPaise
+              : null,
         technicianName: e.type === "TECH_ASSIGNED" ? ((e.payload.technicianName as string | null) ?? null) : null,
         createdAt: iso(e.createdAt)!,
       }),
@@ -200,6 +211,47 @@ vendorJobsRouter.post("/:id/payment", validate({ body: vendorPaymentSchema }), a
   const vendorId = res.locals.vendor!.id;
   const id = idParam(req);
   await recordPayment(id, res.locals.body as VendorPaymentInput, { vendorId });
+  res.json({ job: await getVendorJob(vendorId, id) });
+});
+
+/** Locks one of this vendor's jobs for a change. */
+async function lockMyJob(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], vendorId: string, id: string) {
+  const [lead] = await tx.select().from(leads).where(eq(leads.id, id)).for("update");
+  if (!lead || lead.status !== "TRANSFERRED" || lead.assignedVendorId !== vendorId) throw notFound("Job not found");
+  return lead;
+}
+
+/**
+ * The vendor tapped Call: the job moves from Transferred to In progress. Only the first call counts;
+ * calling again changes nothing.
+ */
+vendorJobsRouter.post("/:id/called", async (req, res) => {
+  const vendorId = res.locals.vendor!.id;
+  const id = idParam(req);
+  await db.transaction(async (tx) => {
+    const lead = await lockMyJob(tx, vendorId, id);
+    if (lead.contactedAt || lead.jobStatus === "COMPLETED") return;
+    await tx.update(leads).set({ contactedAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, id));
+    await addLeadEvent(tx, { leadId: id, type: "CUSTOMER_CALLED", payload: {}, vendorId });
+  });
+  res.json({ job: await getVendorJob(vendorId, id) });
+});
+
+/** The vendor marks the job completed, optionally with what they charged the customer. */
+vendorJobsRouter.post("/:id/complete", validate({ body: vendorJobCompleteSchema }), async (req, res) => {
+  const vendorId = res.locals.vendor!.id;
+  const id = idParam(req);
+  const { amountRupees, note } = res.locals.body as VendorJobCompleteInput;
+  await db.transaction(async (tx) => {
+    const lead = await lockMyJob(tx, vendorId, id);
+    if (lead.jobStatus === "COMPLETED") throw conflict("This job is already completed.");
+    // older jobs already past the visit (workshop, repaired) count as in progress without a recorded call
+    if (!lead.contactedAt && lead.jobStatus === "SCHEDULED") throw conflict("Call the customer first, then mark the job completed.");
+    const amountPaise = amountRupees === undefined ? null : amountRupees * 100;
+    await tx.update(leads).set({ jobStatus: "COMPLETED", vendorAmountPaise: amountPaise, updatedAt: new Date() }).where(eq(leads.id, id));
+    await addLeadEvent(tx, { leadId: id, type: "JOB_COMPLETED", payload: { from: lead.jobStatus, amountPaise, ...(note ? { note } : {}) }, vendorId });
+    await audit(tx, { vendorId, entity: "lead", entityId: id, action: "vendor_job_completed", data: { amountPaise } });
+  });
   res.json({ job: await getVendorJob(vendorId, id) });
 });
 

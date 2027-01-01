@@ -506,6 +506,10 @@ export const leads = pgTable(
     assignedByStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
     /** Where the assigned job is (null while waiting, cancelled or expired). */
     jobStatus: jobStatus(),
+    /** the vendor first called the customer from their app (job in progress) */
+    contactedAt: timestamp({ withTimezone: true }),
+    /** what the vendor said they charged when marking the job completed (vendor jobs without a bill) */
+    vendorAmountPaise: integer(),
     source: leadSource().notNull().default("WEB"),
     /** an AMC service visit (customer Step 4): no visit charge, no points, GizmoCare pays the vendor the plan's fee */
     amcContractId: uuid().references((): AnyPgColumn => amcContracts.id, { onDelete: "restrict" }),

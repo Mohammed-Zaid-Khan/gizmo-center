@@ -452,6 +452,13 @@ function eventText(e: LeadEventRow): { title: string; detail?: string } {
       return { title: `Complaint: ${COMPLAINT_REASON_LABELS[p.reason as ComplaintReason] ?? "about the vendor"}`, detail: String(p.note ?? "") };
     case "COMPLAINT_REVIEWED":
       return { title: p.decision === "UPHELD" ? "Complaint upheld" : "Complaint dismissed", detail: p.note ? String(p.note) : undefined };
+    case "CUSTOMER_CALLED":
+      return { title: "Vendor called the customer", detail: "The job is in progress." };
+    case "JOB_COMPLETED":
+      return {
+        title: "Vendor marked the job completed",
+        detail: [typeof p.amountPaise === "number" ? `Charged ${formatRupees(p.amountPaise)}.` : "", p.note ? String(p.note) : ""].filter(Boolean).join(" ") || undefined,
+      };
     default:
       // a history type this screen doesn't know yet (e.g. added by a newer API)
       return { title: String(e.type as string).toLowerCase().replace("_", " ") };
@@ -463,7 +470,7 @@ function EventItem({ event, last }: { event: LeadEventRow; last: boolean }) {
   const tone =
     event.type === "CANCELLED" || event.type === "EXPIRED" || event.type === "TIMER_ENDED"
       ? "bg-bad"
-      : event.type === "TRANSFERRED" || event.type === "IN_HOUSE" || event.type === "PAID"
+      : event.type === "TRANSFERRED" || event.type === "IN_HOUSE" || event.type === "PAID" || event.type === "JOB_COMPLETED"
         ? "bg-ok"
         : event.type === "NOTE"
           ? "bg-faint"

@@ -413,6 +413,10 @@ export const LEAD_EVENT_TYPES = [
   "FLAG_REVIEWED",
   "COMPLAINED",
   "COMPLAINT_REVIEWED",
+  /** the vendor tapped Call in their app: the job is now in progress */
+  "CUSTOMER_CALLED",
+  /** the vendor marked the job completed in their app (with what they charged, if they said) */
+  "JOB_COMPLETED",
 ] as const;
 export type LeadEventType = (typeof LEAD_EVENT_TYPES)[number];
 
@@ -1050,9 +1054,19 @@ export const documentsAllApproved = (docs: Pick<VendorDocument, "kind" | "status
 /* Vendor app — Step 3: jobs                                           */
 /* ================================================================== */
 
-export const VENDOR_JOB_VIEWS = ["active", "done"] as const;
+export const VENDOR_JOB_VIEWS = ["active", "done", "all"] as const;
 export type VendorJobView = (typeof VENDOR_JOB_VIEWS)[number];
 export const vendorJobsQuerySchema = z.object({ view: z.enum(VENDOR_JOB_VIEWS).default("active") });
+
+/**
+ * The vendor marks a job completed in one tap, after calling the customer.
+ * The amount (what they charged the customer, in rupees) is optional: it only feeds "You earned".
+ */
+export const vendorJobCompleteSchema = z.object({
+  amountRupees: z.coerce.number({ error: "Type the amount in rupees" }).int("Whole rupees only").min(0, "Can't be below 0").max(500_000, "That looks too high").optional(),
+  note: z.string().trim().max(500).optional(),
+});
+export type VendorJobCompleteInput = z.infer<typeof vendorJobCompleteSchema>;
 
 /** The Leads tab: every job sent to the vendor between two days (India time, both included), at most about 13 months. */
 const isoDay = z.iso.date({ error: "Use a date like 2026-12-31" });
@@ -1069,14 +1083,16 @@ export type VendorJobItem = VendorLeadView & {
   technicianId: string | null;
   technicianName: string | null;
   assignedAt: string;
-  /** bill total once a bill exists */
+  /** what the job earned: the bill total, or the amount the vendor typed when completing it */
   billTotalPaise: number | null;
+  /** when the vendor first called the customer from the app: Transferred → In progress */
+  contactedAt: string | null;
 };
 
 /** What the vendor sees in a job's history: no staff names, no internal notes. */
 export type VendorJobEvent = {
   id: string;
-  type: "TRANSFERRED" | "JOB_UPDATED" | "BILL_SAVED" | "PAID" | "FLAGGED" | "TECH_ASSIGNED";
+  type: "TRANSFERRED" | "JOB_UPDATED" | "BILL_SAVED" | "PAID" | "FLAGGED" | "TECH_ASSIGNED" | "CUSTOMER_CALLED" | "JOB_COMPLETED";
   /** "you" = this vendor did it in the app; "gizmocare" = the GizmoCare team */
   by: "you" | "gizmocare";
   action: JobAction | null;
