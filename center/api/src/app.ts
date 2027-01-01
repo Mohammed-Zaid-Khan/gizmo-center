@@ -52,7 +52,9 @@ export function createApp() {
   app.set("trust proxy", env.TRUST_PROXY);
   app.disable("x-powered-by");
   app.use(helmet());
-  app.use(cors({ origin: [env.CENTER_WEB_ORIGIN, env.VENDOR_WEB_ORIGIN, env.CUSTOMER_WEB_ORIGIN], credentials: true }));
+  // on your own computer also the vendor phone app opened in a browser (Expo's "w", port 8081)
+  const devOrigins = isProd ? [] : ["http://localhost:8081"];
+  app.use(cors({ origin: [env.CENTER_WEB_ORIGIN, env.VENDOR_WEB_ORIGIN, env.CUSTOMER_WEB_ORIGIN, ...devOrigins], credentials: true }));
   app.use(
     pinoHttp({
       logger,
