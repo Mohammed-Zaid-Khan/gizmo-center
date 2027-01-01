@@ -118,7 +118,7 @@ dashboardRouter.get("/export", requireStaff, requireRole(...EDITOR_ROLES), async
     ["Right now"],
     ["Approved vendors", a.totals.vendorsApproved],
     ["Vendors waiting for approval", a.totals.vendorsPending],
-    ["Vendors low on points", a.totals.vendorsLowPoints],
+    ["Vendors low on credits", a.totals.vendorsLowPoints],
     ["Active technicians", a.totals.technicians],
     ["Active vendor plans", a.totals.activePlans],
     ["Open flags", a.totals.openFlags],

@@ -204,8 +204,8 @@ function LeadRulesReadOnly({ settings }: { settings: AppSettings }) {
         <dd className="mt-1 text-[22px] font-light">{settings.leadTimerMinutes} minutes</dd>
       </div>
       <div>
-        <dt className="text-muted">Low points warning below</dt>
-        <dd className="mt-1 text-[22px] font-light">{settings.lowPointsThreshold} points</dd>
+        <dt className="text-muted">Low credits warning below</dt>
+        <dd className="mt-1 text-[22px] font-light">{settings.lowPointsThreshold} credits</dd>
       </div>
       <div>
         <dt className="text-muted">Commission on in-app payments</dt>
@@ -260,12 +260,12 @@ function LeadRulesForm({ settings }: { settings: AppSettings }) {
           errors={fieldErrors}
         />
         <TextField
-          label="Low points warning below"
+          label="Low credits warning below"
           name="lowPointsThreshold"
           type="number"
           min={0}
           defaultValue={settings.lowPointsThreshold}
-          hint="Vendors under this many points are marked in red."
+          hint="Vendors under this many credits are marked in red."
           errors={fieldErrors}
         />
         <TextField

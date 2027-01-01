@@ -1,5 +1,5 @@
 /**
- * Vendor Step 4: the vendor's points, plan and money (one "wallet" call) and, for shops, their technicians.
+ * Vendor Step 4: the vendor's credits, plan and money (one "wallet" call) and, for shops, their technicians.
  * Read-only for money and points: plans, recharges and payouts are still recorded by GizmoCare in Center.
  */
 import { Router, type RequestHandler } from "express";
@@ -16,9 +16,11 @@ import {
   type TechnicianUpdateInput,
   type VendorTechnician,
   type VendorWallet,
+  vendorPlanRequestSchema,
+  type VendorPlanRequestInput,
 } from "@gizmocare/shared";
 import { db } from "../../db/client.js";
-import { leads, plans, pointsLedger, services, vendorAlerts, vendorPushTokens, vendorSubscriptions, vendorTechnicians } from "../../db/schema.js";
+import { leads, planRequests, plans, pointsLedger, services, vendorAlerts, vendorPushTokens, vendorSubscriptions, vendorTechnicians } from "../../db/schema.js";
 import { audit } from "../../lib/audit.js";
 import { AppError, forbidden, notFound } from "../../lib/errors.js";
 import { idParam, iso } from "../../lib/params.js";
@@ -28,11 +30,13 @@ import { getSettings } from "../../lib/settings.js";
 import { requireVendor } from "../../middleware/vendorAuth.js";
 import { validate } from "../../middleware/validate.js";
 import { getVendorMoney } from "../vendors/money.service.js";
+import { closePlanRequests, getOpenPlanRequest } from "../vendors/planRequests.js";
+import { notifyLive } from "../live/live.js";
 
 const DAY = 86_400_000;
 
 export async function getWallet(vendorId: string): Promise<VendorWallet> {
-  const [balance, settings, active, plansOnSale, ledger, money] = await Promise.all([
+  const [balance, settings, active, plansOnSale, ledger, money, planRequest] = await Promise.all([
     getBalance(db, vendorId),
     getSettings(),
     db
@@ -55,6 +59,7 @@ export async function getWallet(vendorId: string): Promise<VendorWallet> {
       .orderBy(desc(pointsLedger.createdAt))
       .limit(100),
     getVendorMoney(vendorId),
+    getOpenPlanRequest(db, vendorId),
   ]);
   const plan = active[0];
   return {
@@ -65,6 +70,7 @@ export async function getWallet(vendorId: string): Promise<VendorWallet> {
       ? { name: plan.name, points: plan.points, startsAt: iso(plan.startsAt)!, endsAt: iso(plan.endsAt)!, daysLeft: Math.max(0, Math.ceil((plan.endsAt.getTime() - Date.now()) / DAY)) }
       : null,
     plans: plansOnSale,
+    planRequest,
     points: ledger.map(({ r, serviceName }) => ({
       id: r.id,
       change: r.change,
@@ -153,6 +159,44 @@ vendorShopRouter.patch("/technicians/:techId", shopOnly, validate({ body: techni
   if (!tech) throw notFound("Technician not found");
   await audit(db, { vendorId, entity: "vendor_technician", entityId: techId, action: "update", data: body });
   res.json({ technicians: await listTechnicians(vendorId) });
+});
+
+/* ---------- asking for a plan ---------- */
+
+/**
+ * POST /vendor/plan-requests — the partner asks for a plan (a first one, or to switch). It replaces an earlier open
+ * request. The team sees it in Center and adds the plan once it's paid for, which closes the request.
+ */
+vendorShopRouter.post("/plan-requests", validate({ body: vendorPlanRequestSchema }), async (_req, res) => {
+  const me = res.locals.vendor!;
+  if (me.status !== "APPROVED") throw forbidden("Plans are for approved partners. GizmoCare will call you once your account is checked.");
+  const { planId } = res.locals.body as VendorPlanRequestInput;
+  await db.transaction(async (tx) => {
+    const [plan] = await tx.select().from(plans).where(eq(plans.id, planId));
+    if (!plan || !plan.isActive) throw new AppError(400, "BAD_REQUEST", "This plan isn't available any more.", { planId: ["Not available"] });
+    const [current] = await tx
+      .select({ planId: vendorSubscriptions.planId })
+      .from(vendorSubscriptions)
+      .where(and(eq(vendorSubscriptions.vendorId, me.id), eq(vendorSubscriptions.status, "ACTIVE")))
+      .limit(1);
+    if (current?.planId === planId) throw new AppError(409, "CONFLICT", "You're already on this plan.");
+    await closePlanRequests(tx, me.id, "CANCELLED");
+    await tx.insert(planRequests).values({ vendorId: me.id, planId });
+    await audit(tx, { vendorId: me.id, entity: "vendor", entityId: me.id, action: "plan_requested", data: { planId, planName: plan.name } });
+  });
+  await notifyLive({ kind: "vendor", vendorId: me.id }).catch(() => undefined);
+  res.status(201).json({ wallet: await getWallet(me.id) });
+});
+
+/** DELETE /vendor/plan-requests — the partner takes their request back. */
+vendorShopRouter.delete("/plan-requests", async (_req, res) => {
+  const me = res.locals.vendor!;
+  const closed = await closePlanRequests(db, me.id, "CANCELLED");
+  if (closed.length) {
+    await audit(db, { vendorId: me.id, entity: "vendor", entityId: me.id, action: "plan_request_cancelled", data: {} });
+    await notifyLive({ kind: "vendor", vendorId: me.id }).catch(() => undefined);
+  }
+  res.json({ wallet: await getWallet(me.id) });
 });
 
 /* ---------- alerts and push tokens (vendor Step 5) ---------- */

@@ -28,7 +28,7 @@ import { checkServiceAndArea, createLead } from "../leads/leads.service.js";
  * AMC plans (customer Step 4).
  * A plan is a product (price, visits a year, fee GizmoCare pays the vendor per visit). A contract is one
  * customer's purchase, with the plan's numbers copied in. Each service visit is a normal lead tagged with
- * the contract: no visit charge, no points, the vendor earns the fee (rules 21l–21n).
+ * the contract: no visit charge, no credits, the vendor earns the fee (rules 21l–21n).
  */
 
 const todayIndia = () => indiaNow().date;

@@ -14,7 +14,7 @@ export function PlansView({ plans, services, canEdit }: { plans: PlanRow[]; serv
 
   return (
     <>
-      <PageHeader title="Subscription & plans" subtitle="What vendors pay for points, and what each lead costs them." />
+      <PageHeader title="Subscription & plans" subtitle="What vendors pay for credits, and what each lead costs them." />
 
       <div className="flex flex-col gap-6">
         <Card
@@ -35,9 +35,9 @@ export function PlansView({ plans, services, canEdit }: { plans: PlanRow[]; serv
                 <tr>
                   <th>Plan</th>
                   <th>Price</th>
-                  <th>Points</th>
+                  <th>Credits</th>
                   <th>Valid for</th>
-                  <th>Price per point</th>
+                  <th>Price per credit</th>
                   <th>Status</th>
                   {canEdit && <th className="text-right">Actions</th>}
                 </tr>
@@ -73,7 +73,7 @@ export function PlansView({ plans, services, canEdit }: { plans: PlanRow[]; serv
             <thead>
               <tr>
                 <th>Service</th>
-                <th>Points per lead</th>
+                <th>Credits per lead</th>
                 <th>Status</th>
                 {canEdit && <th className="text-right">Actions</th>}
               </tr>
@@ -97,7 +97,7 @@ export function PlansView({ plans, services, canEdit }: { plans: PlanRow[]; serv
               ))}
             </tbody>
           </TableBox>
-          <p className="mt-3 text-[13px] text-faint">Points are taken from the vendor when a lead is transferred to them. Each vendor sets their own visit charge with the customer.</p>
+          <p className="mt-3 text-[13px] text-faint">Credits are taken from the vendor when a lead is transferred to them. Each vendor sets their own visit charge with the customer.</p>
         </Card>
       </div>
 
@@ -131,7 +131,7 @@ function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone: () => void }) {
       <TextField label="Plan name" name="name" defaultValue={plan?.name} errors={errs} required />
       <div className="grid gap-4 sm:grid-cols-3">
         <TextField label="Price (₹)" name="price" type="number" min={0} step={1} defaultValue={plan ? paiseToRupees(plan.pricePaise) : ""} errors={errs} required />
-        <TextField label="Points" name="points" type="number" min={1} step={1} defaultValue={plan?.points} errors={errs} required />
+        <TextField label="Credits" name="points" type="number" min={1} step={1} defaultValue={plan?.points} errors={errs} required />
         <TextField label="Valid for (days)" name="validityDays" type="number" min={1} max={366} step={1} defaultValue={plan?.validityDays ?? 30} errors={errs} required />
       </div>
       {plan && <Toggle name="isActive" label="Available to add to vendors" defaultChecked={plan.isActive} />}
@@ -156,9 +156,9 @@ function ServiceForm({ service, onDone }: { service: ServiceRow; onDone: () => v
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <TextField label="Name shown to customers" name="name" defaultValue={service.name} errors={fieldErrors} required />
-      <TextField label="Points per lead" name="leadPointCost" type="number" min={1} step={1} defaultValue={service.leadPointCost} errors={fieldErrors} required />
+      <TextField label="Credits per lead" name="leadPointCost" type="number" min={1} step={1} defaultValue={service.leadPointCost} errors={fieldErrors} required />
       <Toggle name="isActive" label="Customers can book this service" defaultChecked={service.isActive} />
-      <p className="text-[13px] text-faint">New point costs apply to leads transferred from now on.</p>
+      <p className="text-[13px] text-faint">New credit costs apply to leads transferred from now on.</p>
       <FormError message={error} />
       <FormActions busy={busy} onCancel={onDone} />
     </form>

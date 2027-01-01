@@ -111,7 +111,7 @@ async function Analytics({ searchParams }: { searchParams: Promise<{ range?: str
   const shortcuts = [
     { label: "Approved vendors", value: t.vendorsApproved, note: t.vendorsPending ? `${t.vendorsPending} more waiting for approval` : "Partners who can receive jobs", icon: ICONS.store, href: "/vendors" },
     { label: "Active technicians", value: t.technicians, note: "Vendors' and our own", icon: ICONS.users, href: "/technicians" },
-    { label: "Active plans", value: t.activePlans, note: t.vendorsLowPoints ? `${plural(t.vendorsLowPoints, "vendor")} low on points` : "Vendor plans running now", icon: ICONS.coins, href: "/plans", alert: t.vendorsLowPoints > 0 },
+    { label: "Active plans", value: t.activePlans, note: t.vendorsLowPoints ? `${plural(t.vendorsLowPoints, "vendor")} low on credits` : "Vendor plans running now", icon: ICONS.coins, href: "/plans", alert: t.vendorsLowPoints > 0 },
     { label: "Open flags", value: t.openFlags, note: t.openFlags ? "Customer reports to review" : "No customer reports to review", icon: ICONS.flag, href: "/flags", alert: t.openFlags > 0 },
   ];
   const statusParts = a.byStatus.map((s) => ({ label: LEAD_STATUS_LABELS[s.status], value: s.count, color: STATUS_COLOR[s.status] }));

@@ -69,7 +69,7 @@ export function AmcPlansCard({ plans, services, canEdit }: { plans: AmcPlanRow[]
         </TableBox>
       )}
       <p className="mt-3 text-[13px] text-faint">
-        AMC visits cost vendors no points and have no visit charge for the customer. GizmoCare owes the vendor the fee for each visit they complete. Changing a plan doesn’t change plans customers already bought.
+        AMC visits cost vendors no credits and have no visit charge for the customer. GizmoCare owes the vendor the fee for each visit they complete. Changing a plan doesn’t change plans customers already bought.
       </p>
       <Dialog drawer open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New AMC plan" : "Edit AMC plan"} wide>
         {editing !== null && <AmcPlanForm plan={editing === "new" ? undefined : editing} services={services} onDone={() => setEditing(null)} />}

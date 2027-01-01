@@ -1,5 +1,5 @@
 /**
- * Services (and their point costs), areas and plans: the basic lists everything else uses.
+ * Services (and their credit costs), areas and plans: the basic lists everything else uses.
  * Everyone on the team can read them; only admins and ops managers can change them.
  */
 import { Router } from "express";
@@ -117,7 +117,7 @@ plansRouter.post("/", editors, validate({ body: planCreateSchema }), async (_req
   res.status(201).json({ plan: planRow(row!) });
 });
 
-// Changing a plan never changes plans vendors already bought: each subscription keeps its own points and dates.
+// Changing a plan never changes plans vendors already bought: each subscription keeps its own credits and dates.
 plansRouter.patch("/:id", editors, validate({ body: planUpdateSchema }), async (req, res) => {
   const id = idParam(req);
   const body = res.locals.body as PlanUpdateInput;

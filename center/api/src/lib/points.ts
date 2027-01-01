@@ -22,7 +22,7 @@ export async function getBalance(tx: Tx | typeof db, vendorId: string): Promise<
 
 /**
  * Locks the vendor row so two changes can't run at the same time, then adds one ledger row.
- * Throws "Not enough points" if the balance would go below 0.
+ * Throws "Not enough credits" if the balance would go below 0.
  * MUST be called inside db.transaction().
  */
 export async function changePoints(
@@ -45,7 +45,7 @@ export async function changePoints(
   const balance = await getBalance(tx, input.vendorId);
   const balanceAfter = balance + input.change;
   if (balanceAfter < 0) {
-    throw conflict(`Not enough points. The vendor has ${balance} and this needs ${-input.change}.`);
+    throw conflict(`Not enough credits. The vendor has ${balance} and this needs ${-input.change}.`);
   }
 
   const [row] = await tx

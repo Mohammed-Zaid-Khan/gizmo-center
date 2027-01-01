@@ -15,6 +15,7 @@ import { notFound } from "../../lib/errors.js";
 import { iso } from "../../lib/params.js";
 import { listDocuments } from "../documents/documents.service.js";
 import { getBalance, type Tx } from "../../lib/points.js";
+import { getOpenPlanRequest } from "./planRequests.js";
 
 export async function getActiveSubscription(tx: Tx | typeof db, vendorId: string) {
   const [row] = await tx
@@ -30,7 +31,7 @@ export async function getVendorDetail(id: string): Promise<VendorDetail> {
   const vendor = await db.query.vendors.findFirst({ where: eq(vendors.id, id) });
   if (!vendor) throw notFound("Vendor not found");
 
-  const [svc, ars, techs, subs, ledger, balance] = await Promise.all([
+  const [svc, ars, techs, subs, ledger, balance, planRequest] = await Promise.all([
     db.select({ id: vendorServices.serviceId }).from(vendorServices).where(eq(vendorServices.vendorId, id)),
     db.select({ id: vendorAreas.areaId }).from(vendorAreas).where(eq(vendorAreas.vendorId, id)),
     db.select().from(vendorTechnicians).where(eq(vendorTechnicians.vendorId, id)).orderBy(vendorTechnicians.name),
@@ -48,6 +49,7 @@ export async function getVendorDetail(id: string): Promise<VendorDetail> {
       .orderBy(desc(pointsLedger.createdAt))
       .limit(50),
     getBalance(db, id),
+    getOpenPlanRequest(db, id),
   ]);
 
   const subscriptions: SubscriptionRow[] = subs.map(({ sub, planName }) => ({
@@ -88,5 +90,6 @@ export async function getVendorDetail(id: string): Promise<VendorDetail> {
     activeSubscription: subscriptions.find((s) => s.status === "ACTIVE") ?? null,
     subscriptions,
     ledger: ledgerRows,
+    planRequest,
   };
 }

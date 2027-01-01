@@ -260,7 +260,7 @@ export function slotEndsAt(date: string, slot: TimeSlot) {
 
 /**
  * Takes the lead back from a vendor or in-house technician BEFORE the visit, so the team can assign it again.
- * The first vendor keeps the charge: points are NOT returned (owner's decision, 19 Dec 2026).
+ * The first vendor keeps the charge: credits are NOT returned (owner's decision, 19 Dec 2026).
  * The lead waits again with a fresh assign timer.
  */
 export async function reassignLead(leadId: string, input: ReassignInput, staffId: string | undefined) {

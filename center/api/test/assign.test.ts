@@ -98,7 +98,7 @@ describe("transferring", () => {
   it("refuses a vendor without enough points and changes nothing", async () => {
     const res = await agent.post(`/leads/${lead.id}/transfer`).send({ vendorId: v["Low AC"] });
     assert.equal(res.status, 409);
-    assert.match(res.body.error.message, /Not enough points/);
+    assert.match(res.body.error.message, /Not enough credits/);
     assert.equal(await balance("Low AC"), 5);
     assert.equal((await agent.get(`/leads/${lead.id}`)).body.lead.status, "NEW");
   });

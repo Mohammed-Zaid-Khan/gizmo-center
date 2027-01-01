@@ -30,7 +30,7 @@ export function AssignPanel({ leadId, areaName, suggestions }: { leadId: string;
         <div>
           <h2 className="text-[19px] font-medium tracking-[-0.3px]">Assign this lead</h2>
           <p className="mt-1 text-[14px] text-muted">
-            Transferring to a vendor takes <strong className="font-medium text-ink">{costPoints} points</strong> from them. In-house costs nothing.
+            Transferring to a vendor takes <strong className="font-medium text-ink">{costPoints} credits</strong> from them. In-house costs nothing.
           </p>
         </div>
         <div className="pill-track flex gap-0.5 rounded-xl p-[3px]" role="tablist" aria-label="Assign to">
@@ -82,7 +82,7 @@ export function AssignPanel({ leadId, areaName, suggestions }: { leadId: string;
                   </div>
                   <div className="flex items-center gap-3">
                     <span className={`text-right text-[14px] tabular-nums ${v.pointsBalance < costPoints ? "font-medium text-bad" : "text-muted"}`}>
-                      {v.pointsBalance} pts
+                      {v.pointsBalance} credits
                     </span>
                     <button
                       type="button"
@@ -123,7 +123,7 @@ export function AssignPanel({ leadId, areaName, suggestions }: { leadId: string;
       <Dialog open={pick?.kind === "vendor"} onClose={close} title={pick?.kind === "vendor" ? `Transfer to ${pick.vendor.businessName}?` : ""}>
         {pick?.kind === "vendor" && <TransferForm leadId={leadId} vendor={pick.vendor} cost={costPoints} areaName={areaName} onDone={close} />}
       </Dialog>
-      <Dialog open={pick?.kind === "tech"} onClose={close} title={pick?.kind === "tech" ? `Give this lead to ${pick.tech.name}?` : ""} description="GizmoCare's own technician will do the job. No vendor points are used.">
+      <Dialog open={pick?.kind === "tech"} onClose={close} title={pick?.kind === "tech" ? `Give this lead to ${pick.tech.name}?` : ""} description="GizmoCare's own technician will do the job. No vendor credits are used.">
         {pick?.kind === "tech" && <InHouseForm leadId={leadId} tech={pick.tech} onDone={close} />}
       </Dialog>
     </section>
@@ -143,7 +143,7 @@ function TransferForm({ leadId, vendor, cost, areaName, onDone }: { leadId: stri
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <div className="rounded-2xl bg-card p-4 text-[15px]">
         <div className="flex justify-between gap-3">
-          <span className="text-muted">Points taken</span>
+          <span className="text-muted">Credits taken</span>
           <span className="font-medium tabular-nums">{cost}</span>
         </div>
         <div className="mt-1.5 flex justify-between gap-3">
@@ -165,9 +165,9 @@ function TransferForm({ leadId, vendor, cost, areaName, onDone }: { leadId: stri
         placeholder={outside ? "e.g. Called them, they agreed to travel" : "e.g. Called them, free at noon"}
         errors={fieldErrors}
       />
-      <p className="text-[13px] text-muted">Points aren&rsquo;t refunded. After the transfer, call the vendor to hand over the job and the customer&rsquo;s details.</p>
+      <p className="text-[13px] text-muted">Credits aren&rsquo;t refunded. After the transfer, call the vendor to hand over the job and the customer&rsquo;s details.</p>
       <FormError message={error} />
-      <FormActions busy={busy} onCancel={onDone} submitLabel={`Transfer · ${cost} points`} />
+      <FormActions busy={busy} onCancel={onDone} submitLabel={`Transfer · ${cost} credits`} />
     </form>
   );
 }

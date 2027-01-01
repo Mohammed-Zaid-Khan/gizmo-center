@@ -124,7 +124,7 @@ export function VendorsView({
               <th>Type</th>
               <th>Services</th>
               <th>Status</th>
-              <th>Points</th>
+              <th>Credits</th>
             </tr>
           </thead>
           <tbody>

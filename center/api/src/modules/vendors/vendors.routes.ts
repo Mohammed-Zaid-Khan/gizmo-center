@@ -55,6 +55,7 @@ import { validate } from "../../middleware/validate.js";
 import { notifyLive } from "../live/live.js";
 import { getVendorMoney, recordPayout } from "./money.service.js";
 import { getActiveSubscription, getVendorDetail } from "./vendors.service.js";
+import { closePlanRequests } from "./planRequests.js";
 
 export const vendorsRouter = Router();
 vendorsRouter.use(requireStaff);
@@ -202,15 +203,15 @@ vendorsRouter.patch("/:id/technicians/:techId", editors, validate({ body: techni
   res.json({ vendor: await getVendorDetail(id) });
 });
 
-/* ---------- plans & points ---------- */
+/* ---------- plans & credits ---------- */
 
 /**
  * POST /vendors/:id/subscriptions — record a plan the vendor has bought.
- * One active plan at a time; use a recharge to add points during a plan.
+ * One active plan at a time; use a recharge to add credits during a plan.
  */
 vendorsRouter.post("/:id/subscriptions", editors, validate({ body: assignPlanSchema }), async (req, res) => {
   const id = idParam(req);
-  const { planId, note } = res.locals.body as AssignPlanInput;
+  const { planId, note, switchNow } = res.locals.body as AssignPlanInput;
   await db.transaction(async (tx) => {
     const [v] = await tx.select({ status: vendors.status }).from(vendors).where(eq(vendors.id, id)).for("update");
     if (!v) throw notFound("Vendor not found");
@@ -218,11 +219,15 @@ vendorsRouter.post("/:id/subscriptions", editors, validate({ body: assignPlanSch
     const [plan] = await tx.select().from(plans).where(eq(plans.id, planId));
     if (!plan || !plan.isActive) throw badRequest("This plan doesn't exist or is switched off.");
     const active = await getActiveSubscription(tx, id);
-    if (active) {
+    if (active && !switchNow) {
       throw conflict(
-        `This vendor already has an active plan until ${active.endsAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}. Use Recharge to add points.`,
+        `This vendor already has an active plan until ${active.endsAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}. Switch plans to replace it, or use Recharge to add credits.`,
       );
     }
+    // switching: the current plan ends now; the credits they have left stay (they aren't expired)
+    if (active) await tx.update(vendorSubscriptions).set({ status: "CANCELLED", endsAt: new Date(), updatedAt: new Date() }).where(eq(vendorSubscriptions.id, active.id));
+    // the partner's request from the app (if any) is done
+    await closePlanRequests(tx, id, "DONE");
     const now = new Date();
     const [sub] = await tx
       .insert(vendorSubscriptions)
@@ -242,24 +247,24 @@ vendorsRouter.post("/:id/subscriptions", editors, validate({ body: assignPlanSch
       note: note || `${plan.name} plan`,
       staffId: res.locals.staff?.id,
     });
-    await audit(tx, { staffId: res.locals.staff?.id, entity: "vendor", entityId: id, action: "plan_added", data: { planId, planName: plan.name, points: plan.points } });
+    await audit(tx, { staffId: res.locals.staff?.id, entity: "vendor", entityId: id, action: active ? "plan_switched" : "plan_added", data: { planId, planName: plan.name, points: plan.points, ...(active ? { replaced: active.id } : {}) } });
   });
   res.status(201).json({ vendor: await getVendorDetail(id) });
 });
 
-/** POST /vendors/:id/points — recharge (adds points to the active plan) or adjustment (+/−, with a reason). */
+/** POST /vendors/:id/points — recharge (adds credits to the active plan) or adjustment (+/−, with a reason). */
 vendorsRouter.post("/:id/points", editors, validate({ body: pointsChangeSchema }), async (req, res) => {
   const id = idParam(req);
   const { kind, change, note } = res.locals.body as PointsChangeInput;
   await db.transaction(async (tx) => {
     const [v] = await tx.select({ id: vendors.id, status: vendors.status }).from(vendors).where(eq(vendors.id, id));
     if (!v) throw notFound("Vendor not found");
-    if (v.status === "REJECTED") throw conflict("This vendor was rejected, so their points can't be changed.");
+    if (v.status === "REJECTED") throw conflict("This vendor was rejected, so their credits can't be changed.");
     let subscriptionId: string | null = null;
     if (kind === "RECHARGE") {
       const active = await getActiveSubscription(tx, id);
-      // an ended plan the expiry job has not reached yet must not take new points
-      if (!active || active.endsAt <= new Date()) throw conflict("This vendor has no active plan. Add a plan first; recharged points expire with the plan.");
+      // an ended plan the expiry job has not reached yet must not take new credits
+      if (!active || active.endsAt <= new Date()) throw conflict("This vendor has no active plan. Add a plan first; recharged credits expire with the plan.");
       subscriptionId = active.id;
     }
     await changePoints(tx, { vendorId: id, change, reason: kind, note, subscriptionId, staffId: res.locals.staff?.id });

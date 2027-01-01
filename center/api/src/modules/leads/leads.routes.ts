@@ -109,14 +109,14 @@ leadsRouter.get("/:id/suggestions", async (req, res) => {
   res.json({ suggestions: await getSuggestions(idParam(req)) });
 });
 
-/** POST /leads/:id/transfer — give the lead to a vendor. Takes the service's lead points from them. No refunds. */
+/** POST /leads/:id/transfer — give the lead to a vendor. Takes the service's lead credits from them. No refunds. */
 leadsRouter.post("/:id/transfer", validate({ body: leadTransferSchema }), async (req, res) => {
   const id = idParam(req);
   await transferLead(id, res.locals.body as LeadTransferInput, res.locals.staff?.id);
   res.json({ lead: await getLeadDetail(id) });
 });
 
-/** POST /leads/:id/in-house — give the lead to one of GizmoCare's own technicians. No points involved. */
+/** POST /leads/:id/in-house — give the lead to one of GizmoCare's own technicians. No credits involved. */
 leadsRouter.post("/:id/in-house", validate({ body: leadInHouseSchema }), async (req, res) => {
   const id = idParam(req);
   await assignInHouse(id, res.locals.body as LeadInHouseInput, res.locals.staff?.id);
@@ -146,7 +146,7 @@ leadsRouter.post("/:id/payment", validate({ body: paymentSchema }), async (req, 
   res.json({ lead: await getLeadDetail(id) });
 });
 
-/** POST /leads/:id/reassign — take it back before the visit so it can be assigned again. No points returned. */
+/** POST /leads/:id/reassign — take it back before the visit so it can be assigned again. No credits returned. */
 leadsRouter.post("/:id/reassign", validate({ body: reassignSchema }), async (req, res) => {
   const id = idParam(req);
   await reassignLead(id, res.locals.body as ReassignInput, res.locals.staff?.id);

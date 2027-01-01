@@ -478,7 +478,7 @@ function ReassignForm({ lead, leadTimerMinutes, onDone }: { lead: LeadDetail; le
       {lead.assignedVendor && (
         <p className="flex gap-2 rounded-xl bg-warn-bg px-3.5 py-2.5 text-[14px] text-warn">
           <Icon path={ICONS.alert} size={18} className="mt-0.5 shrink-0" />
-          {lead.assignedVendor.businessName} keeps the {lead.pointsCharged ?? ""} points they were charged. Points aren&rsquo;t returned.
+          {lead.assignedVendor.businessName} keeps the {lead.pointsCharged ?? ""} credits they were charged. Credits aren&rsquo;t returned.
         </p>
       )}
       <p className="text-[14px] text-body">The lead goes back to Waiting with a fresh {leadTimerMinutes}-minute timer, so you can assign it to someone else.</p>

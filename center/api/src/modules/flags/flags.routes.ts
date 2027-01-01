@@ -2,7 +2,7 @@
  * Customer flags: a vendor reports a problem customer (fake booking, abusive, refused to pay…).
  * Until the vendor app exists, the team records the flag when the vendor calls.
  * Editors review each flag. Upheld flags warn the team on that customer's future bookings.
- * Points are never refunded (rule 9), whatever the decision.
+ * Credits are never refunded (rule 9), whatever the decision.
  */
 import { Router } from "express";
 import { and, desc, eq } from "drizzle-orm";

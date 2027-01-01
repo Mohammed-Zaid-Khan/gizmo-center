@@ -71,7 +71,7 @@ export function LeadDetailView({
             <h1 className="heading-grad text-[34px] leading-[1.1] md:text-[42px]">{lead.serviceName}</h1>
             <LeadStatusBadge status={lead.status} />
             {lead.amcPlanName && (
-              <span className="rounded-full bg-tint px-3 py-1 text-[13px] font-medium text-brand-text" title="No visit charge for the customer, no points for the vendor; GizmoCare pays the vendor the plan's visit fee">
+              <span className="rounded-full bg-tint px-3 py-1 text-[13px] font-medium text-brand-text" title="No visit charge for the customer, no credits for the vendor; GizmoCare pays the vendor the plan's visit fee">
                 AMC visit · {lead.amcPlanName}
               </span>
             )}
@@ -318,7 +318,7 @@ function AssignedCard({ lead, cancelReason }: { lead: LeadDetail; cancelReason?:
             </div>
           )}
           <div className="flex justify-between gap-3">
-            <dt className="text-muted">Points taken</dt>
+            <dt className="text-muted">Credits taken</dt>
             <dd className="font-medium tabular-nums">{lead.pointsCharged ?? "—"}</dd>
           </div>
           <div className="flex justify-between gap-3">
@@ -348,7 +348,7 @@ function AssignedCard({ lead, cancelReason }: { lead: LeadDetail; cancelReason?:
           {lead.assignedTechnician.phone}
         </a>
         <p className="mt-3 text-[14px] text-body">
-          Assigned by {lead.assignedByName ?? "—"} on {fmtDate(lead.assignedAt, true)}. No vendor points used.
+          Assigned by {lead.assignedByName ?? "—"} on {fmtDate(lead.assignedAt, true)}. No vendor credits used.
         </p>
       </section>
     );
@@ -410,7 +410,7 @@ function eventText(e: LeadEventRow): { title: string; detail?: string } {
       return {
         title: `Transferred to ${p.vendorName}`,
         detail: [
-          `${p.points} points taken (vendor balance now ${p.balanceAfter}).`,
+          `${p.points} credits taken (vendor balance now ${p.balanceAfter}).`,
           p.outsideArea ? "Outside their usual area." : "",
           p.note ? `Note: ${p.note}` : "",
         ]
@@ -424,7 +424,7 @@ function eventText(e: LeadEventRow): { title: string; detail?: string } {
         title: `Taken back from ${p.from || "the assignee"}`,
         detail: [
           `Reason: ${p.reason}.`,
-          p.pointsKept ? `${p.pointsKept} points were not returned.` : "",
+          p.pointsKept ? `${p.pointsKept} credits were not returned.` : "",
           p.newDate ? `New booking: ${fmtDay(String(p.newDate))}, ${TIME_SLOT_LABELS[p.newSlot as TimeSlot]}.` : "",
           p.timerMinutes ? `Fresh ${p.timerMinutes}-minute assign timer.` : "",
         ]

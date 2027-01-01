@@ -7,7 +7,7 @@ import { getBill } from "../leads/jobs.service.js";
 
 /**
  * What a customer may see about their own booking. Built from scratch (never from Center's lead detail),
- * so staff names, internal notes, flags, points and commission can't leak by accident.
+ * so staff names, internal notes, flags, credits and commission can't leak by accident.
  */
 
 export async function technicianFor(lead: { assignedVendorId: string | null; assignedInHouseTechId: string | null; vendorTechnicianId: string | null }): Promise<CustomerTechnician | null> {

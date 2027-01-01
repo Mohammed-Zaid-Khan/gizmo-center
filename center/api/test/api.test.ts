@@ -112,7 +112,7 @@ describe("plans and points", () => {
     assert.equal((await manager.post(`/vendors/${vendorId}/points`).send({ kind: "ADJUSTMENT", change: 10 })).status, 400);
     const tooMuch = await manager.post(`/vendors/${vendorId}/points`).send({ kind: "ADJUSTMENT", change: -1000, note: "test" });
     assert.equal(tooMuch.status, 409);
-    assert.match(tooMuch.body.error.message, /Not enough points/);
+    assert.match(tooMuch.body.error.message, /Not enough credits/);
   });
 
   it("never lets two changes at once spend the same points", async () => {

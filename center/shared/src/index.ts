@@ -106,7 +106,7 @@ export const LEDGER_REASON_LABELS: Record<PointsReason, string> = {
   PLAN_PURCHASE: "Plan purchase",
   RECHARGE: "Recharge",
   LEAD_TRANSFER: "Lead transfer",
-  EXPIRY: "Points expired",
+  EXPIRY: "Credits expired",
   ADJUSTMENT: "Adjustment",
 };
 
@@ -118,14 +118,14 @@ export const SERVICE_LABELS: Record<ServiceCode, string> = {
   REFRIGERATOR: "Refrigerators",
 };
 
-/** Roles that can edit records (services, vendors, plans, points, areas, technicians). */
+/** Roles that can edit records (services, vendors, plans, credits, areas, technicians). */
 export const EDITOR_ROLES: StaffRole[] = ["ADMIN", "OPS_MANAGER"];
 
 // ---------- services ----------
 export const serviceUpdateSchema = z
   .object({
     name: name("Name"),
-    leadPointCost: z.number().int().min(1, "At least 1 point").max(1000),
+    leadPointCost: z.number().int().min(1, "At least 1 credit").max(1000),
     visitChargePaise: paise(10_000_00),
     isActive: z.boolean(),
   })
@@ -200,24 +200,29 @@ export type InHouseTechUpdateInput = z.infer<typeof inHouseTechUpdateSchema>;
 export const planCreateSchema = z.object({
   name: name("Plan name", 60),
   pricePaise: paise(10_00_000_00),
-  points: z.number().int().min(1, "At least 1 point").max(100_000),
+  points: z.number().int().min(1, "At least 1 credit").max(100_000),
   validityDays: z.number().int().min(1, "At least 1 day").max(366, "At most 366 days"),
 });
 export const planUpdateSchema = planCreateSchema.partial().extend({ isActive: z.boolean().optional() });
 export type PlanCreateInput = z.infer<typeof planCreateSchema>;
 export type PlanUpdateInput = z.infer<typeof planUpdateSchema>;
 
-// ---------- points ----------
-export const assignPlanSchema = z.object({ planId: z.uuid("Pick a plan"), note: z.string().trim().max(300).optional() });
+// ---------- credits ----------
+export const assignPlanSchema = z.object({
+  planId: z.uuid("Pick a plan"),
+  note: z.string().trim().max(300).optional(),
+  /** the vendor already has a plan: end it now and start this one (their credits left carry over) */
+  switchNow: z.boolean().optional(),
+});
 export type AssignPlanInput = z.infer<typeof assignPlanSchema>;
 
 export const pointsChangeSchema = z
   .object({
     kind: z.enum(["RECHARGE", "ADJUSTMENT"]),
-    change: z.number().int("Whole points only").min(-100_000).max(100_000).refine((n) => n !== 0, "Can't be 0"),
+    change: z.number().int("Whole credits only").min(-100_000).max(100_000).refine((n) => n !== 0, "Can't be 0"),
     note: z.string().trim().min(3, "Write a short reason").max(300),
   })
-  .refine((v) => v.kind !== "RECHARGE" || v.change > 0, { message: "A recharge must add points", path: ["change"] });
+  .refine((v) => v.kind !== "RECHARGE" || v.change > 0, { message: "A recharge must add credits", path: ["change"] });
 export type PointsChangeInput = z.infer<typeof pointsChangeSchema>;
 
 // ---------- create account, forgotten password ----------
@@ -337,7 +342,10 @@ export type VendorDetail = {
   activeSubscription: SubscriptionRow | null;
   subscriptions: SubscriptionRow[];
   ledger: LedgerRow[];
+  /** the partner asked for this plan in their app and is waiting for the team */
+  planRequest: PlanRequest | null;
 };
+export type PlanRequest = { id: string; planId: string; planName: string; createdAt: string };
 export type StaffRow = {
   id: string;
   name: string;
@@ -519,7 +527,7 @@ export type LeadDetail = LeadListItem & {
   vendorAlerts: LeadAlertRow[];
   /** online payments started by the customer (customer Step 3); NEEDS_REVIEW = money received but not applied */
   onlinePayments: OnlinePaymentRow[];
-  /** Points taken from the vendor at transfer (null if not transferred). */
+  /** Credits taken from the vendor at transfer (null if not transferred). */
   pointsCharged: number | null;
   bill: BillRow | null;
   /** Every flag on this customer (any lead), newest first. */
@@ -969,8 +977,8 @@ export type VendorHome = {
   documents: VendorDocument[];
   pointsBalance: number;
   /**
-   * The running plan. pointsUsed = points spent on leads since it started; used + balance is shown as the total,
-   * so "196 of 280 used" always matches "84 points left", even after a recharge.
+   * The running plan. pointsUsed = credits spent on leads since it started; used + balance is shown as the total,
+   * so "196 of 280 used" always matches "84 credits left", even after a recharge.
    */
   activePlan: { name: string; startsAt: string; endsAt: string; pointsUsed: number } | null;
   serviceNames: string[];
@@ -1087,7 +1095,7 @@ export type VendorJobItem = VendorLeadView & {
   billTotalPaise: number | null;
   /** when the vendor first called the customer from the app: Transferred → In progress */
   contactedAt: string | null;
-  /** points this lead cost the vendor (null for AMC visits and older leads without a record) */
+  /** credits this lead cost the vendor (null for AMC visits and older leads without a record) */
   pointsUsed: number | null;
 };
 
@@ -1106,7 +1114,7 @@ export type VendorJobEvent = {
 };
 
 export type VendorJobDetail = VendorJobItem & {
-  /** an AMC service visit: no visit charge for the customer, no points, GizmoCare pays the vendor this fee */
+  /** an AMC service visit: no visit charge for the customer, no credits, GizmoCare pays the vendor this fee */
   amc: { planName: string; vendorFeePaise: number } | null;
   /** the service's visit charge (copied onto the bill when it is first made) */
   visitChargePaise: number;
@@ -1128,10 +1136,10 @@ export const vendorPaymentSchema = z.object({
 export type VendorPaymentInput = z.infer<typeof vendorPaymentSchema>;
 
 /* ================================================================== */
-/* Vendor app — Step 4: points, plan, money, shop technicians          */
+/* Vendor app — Step 4: credits, plan, money, shop technicians          */
 /* ================================================================== */
 
-/** One points change, as the vendor sees it (no staff names). */
+/** One credits change, as the vendor sees it (no staff names). */
 export type VendorPointsRow = {
   id: string;
   change: number;
@@ -1150,8 +1158,10 @@ export type VendorWallet = {
   /** GizmoCare's support number for "Call GizmoCare" (null until an admin sets it) */
   supportPhone: string | null;
   activePlan: { name: string; points: number; startsAt: string; endsAt: string; daysLeft: number } | null;
-  /** plans GizmoCare sells now (bought by calling GizmoCare until in-app payment exists) */
+  /** plans GizmoCare sells now (asked for in the app; the team adds it after payment) */
   plans: { id: string; name: string; pricePaise: number; points: number; validityDays: number }[];
+  /** the plan this partner asked for, waiting for the team */
+  planRequest: PlanRequest | null;
   /** newest first, last 100 */
   points: VendorPointsRow[];
   money: {
@@ -1164,6 +1174,10 @@ export type VendorWallet = {
     payouts: { id: string; amountPaise: number; reference: string; paidAt: string }[];
   };
 };
+
+/** The partner asks for a plan (or to switch plans) from their app. */
+export const vendorPlanRequestSchema = z.object({ planId: z.uuid("Pick a plan") });
+export type VendorPlanRequestInput = z.infer<typeof vendorPlanRequestSchema>;
 
 /** Shops: a technician and how many unfinished jobs they have. */
 export type VendorTechnician = TechnicianRow & { activeJobs: number };
@@ -1322,7 +1336,7 @@ export type CustomerRescheduleInput = z.infer<typeof customerRescheduleSchema>;
 export const customerProfileSchema = z.object({ name: name("Your name"), email: optionalEmail });
 export type CustomerProfileInput = z.infer<typeof customerProfileSchema>;
 
-/** Things that happened to a booking, in customer words. Notes, staff names, flags and points are never included. */
+/** Things that happened to a booking, in customer words. Notes, staff names, flags and credits are never included. */
 export const CUSTOMER_TIMELINE_KINDS = [
   "BOOKED",
   "TIME_CHANGED",

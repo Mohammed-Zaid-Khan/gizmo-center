@@ -30,7 +30,7 @@ type Modal =
   | { kind: "edit" }
   | { kind: "status"; to: VendorStatus }
   | { kind: "tech"; tech?: TechnicianRow }
-  | { kind: "plan" }
+  | { kind: "plan"; switchNow?: boolean }
   | { kind: "points"; mode: "RECHARGE" | "ADJUSTMENT" }
   | null;
 
@@ -181,9 +181,9 @@ export function VendorDetailView({
               </ul>
             )}
           </Card>
-          <Card title="Points history">
+          <Card title="Credits history">
             {vendor.ledger.length === 0 ? (
-              <EmptyState>No points yet.</EmptyState>
+              <EmptyState>No credits yet.</EmptyState>
             ) : (
               <TableBox minWidth={520}>
                 <thead>
@@ -225,16 +225,27 @@ export function VendorDetailView({
         </div>
 
         <div className="flex flex-col gap-5">
+          {vendor.planRequest && (
+            <section className="rounded-3xl border border-brand/30 bg-warn-bg p-5 text-[14px]">
+              <p className="font-medium text-ink">Wants the {vendor.planRequest.planName} plan</p>
+              <p className="mt-0.5 text-muted">Asked from the Partner app on {fmtDate(vendor.planRequest.createdAt)}. Call them to take payment, then add the plan.</p>
+              {canEdit && vendor.status === "APPROVED" && (
+                <button type="button" className={`${btnPrimary} mt-3`} onClick={() => setModal({ kind: "plan", switchNow: Boolean(vendor.activeSubscription) })}>
+                  {vendor.activeSubscription ? "Switch plan" : "Add plan"}
+                </button>
+              )}
+            </section>
+          )}
           <section className={`rounded-[24px] p-6 ${low ? "border border-bad/30 bg-bad-bg" : "panel-orange text-white"}`}>
-            <p className={`text-[14px] ${low ? "text-bad" : "text-white/90"}`}>Points balance</p>
+            <p className={`text-[14px] ${low ? "text-bad" : "text-white/90"}`}>Credits balance</p>
             <p className="mt-1 text-[56px] font-light leading-none tracking-[-2px] tabular-nums">{vendor.pointsBalance}</p>
-            {low && <p className="mt-2 text-[14px] font-medium text-bad">Low points: this vendor may miss leads.</p>}
+            {low && <p className="mt-2 text-[14px] font-medium text-bad">Low credits: this vendor may miss leads.</p>}
             <div className={`mt-5 rounded-2xl p-4 text-[14px] ${low ? "bg-white" : "bg-white/90 text-ink"}`}>
               {vendor.activeSubscription ? (
                 <>
                   <p className="font-medium">{vendor.activeSubscription.planName} plan</p>
                   <p className="text-muted">
-                    Until {fmtDate(vendor.activeSubscription.endsAt)}. Unused points expire then.
+                    Until {fmtDate(vendor.activeSubscription.endsAt)}. Unused credits expire then.
                   </p>
                 </>
               ) : (
@@ -246,6 +257,11 @@ export function VendorDetailView({
                 {!vendor.activeSubscription && vendor.status === "APPROVED" && (
                   <button type="button" className={low ? btnDark : "inline-flex cursor-pointer items-center rounded-[14px] bg-white px-4 py-2.5 text-[15px] font-medium text-ink"} onClick={() => setModal({ kind: "plan" })}>
                     Add plan
+                  </button>
+                )}
+                {vendor.activeSubscription && vendor.status === "APPROVED" && (
+                  <button type="button" className={low ? btnDark : "inline-flex cursor-pointer items-center rounded-[14px] bg-white px-4 py-2.5 text-[15px] font-medium text-ink"} onClick={() => setModal({ kind: "plan", switchNow: true })}>
+                    Switch plan
                   </button>
                 )}
                 {vendor.activeSubscription && (
@@ -268,7 +284,7 @@ export function VendorDetailView({
                   <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
                     <span>
                       <span className="block font-medium">
-                        {s.planName} · {s.pointsGranted} pts
+                        {s.planName} · {s.pointsGranted} credits
                       </span>
                       <span className="block text-[13px] text-muted">
                         {fmtDate(s.startsAt)} – {fmtDate(s.endsAt)}
@@ -351,8 +367,19 @@ export function VendorDetailView({
       <Dialog drawer open={modal?.kind === "tech"} onClose={close} title={modal?.kind === "tech" && modal.tech ? "Edit technician" : "Add technician"}>
         {modal?.kind === "tech" && <TechForm vendorId={vendor.id} tech={modal.tech} onDone={close} />}
       </Dialog>
-      <Dialog drawer open={modal?.kind === "plan"} onClose={close} title="Add a plan" description="Record a plan the vendor has paid for. Its points are added right away.">
-        <PlanForm vendorId={vendor.id} plans={plans.filter((p) => p.isActive)} approved={vendor.status === "APPROVED"} onDone={close} />
+      <Dialog drawer open={modal?.kind === "plan"} onClose={close} title={modal?.kind === "plan" && modal.switchNow ? "Switch plan" : "Add a plan"}
+        description={modal?.kind === "plan" && modal.switchNow
+          ? `Record the new plan the vendor has paid for. The ${vendor.activeSubscription?.planName ?? "current"} plan ends now; the ${vendor.pointsBalance} credits left carry over and the new plan's credits are added.`
+          : "Record a plan the vendor has paid for. Its credits are added right away."}>
+        <PlanForm
+          key={modal?.kind === "plan" ? String(modal.switchNow) : "x"}
+          vendorId={vendor.id}
+          plans={plans.filter((p) => p.isActive && !(modal?.kind === "plan" && modal.switchNow && p.name === vendor.activeSubscription?.planName))}
+          approved={vendor.status === "APPROVED"}
+          switchNow={modal?.kind === "plan" && Boolean(modal.switchNow)}
+          requestedPlanId={vendor.planRequest?.planId}
+          onDone={close}
+        />
       </Dialog>
       <Dialog
         drawer
@@ -361,8 +388,8 @@ export function VendorDetailView({
         title={modal?.kind === "points" && modal.mode === "RECHARGE" ? "Recharge points" : "Adjust points"}
         description={
           modal?.kind === "points" && modal.mode === "RECHARGE"
-            ? "Adds points to the current plan. They expire when the plan ends."
-            : "Correct a mistake or give goodwill points. Use a minus number to remove points."
+            ? "Adds credits to the current plan. They expire when the plan ends."
+            : "Correct a mistake or give goodwill credits. Use a minus number to remove credits."
         }
       >
         {modal?.kind === "points" && <PointsForm vendorId={vendor.id} mode={modal.mode} balance={vendor.pointsBalance} onDone={close} />}
@@ -386,7 +413,7 @@ function StatusForm({ vendorId, to, onDone }: { vendorId: string; to: VendorStat
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <TextAreaField label={needsNote ? "Reason (required)" : "Note (optional)"} name="note" errors={fieldErrors} />
-      {to === "SUSPENDED" && <p className="text-[13px] text-muted">Suspended vendors won’t get new leads. Their points stay.</p>}
+      {to === "SUSPENDED" && <p className="text-[13px] text-muted">Suspended vendors won’t get new leads. Their credits stay.</p>}
       <FormError message={error} />
       <FormActions busy={busy} onCancel={onDone} submitLabel={statusTitle(to)} />
     </form>
@@ -415,28 +442,28 @@ function TechForm({ vendorId, tech, onDone }: { vendorId: string; tech?: Technic
   );
 }
 
-function PlanForm({ vendorId, plans, approved, onDone }: { vendorId: string; plans: PlanRow[]; approved: boolean; onDone: () => void }) {
+function PlanForm({ vendorId, plans, approved, switchNow, requestedPlanId, onDone }: { vendorId: string; plans: PlanRow[]; approved: boolean; switchNow: boolean; requestedPlanId?: string; onDone: () => void }) {
   const { run, busy, error, fieldErrors } = useAction();
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const ok = await run(() => send("POST", `/vendors/${vendorId}/subscriptions`, { planId: formText(f, "planId"), note: formText(f, "note") || undefined }));
+    const ok = await run(() => send("POST", `/vendors/${vendorId}/subscriptions`, { planId: formText(f, "planId"), note: formText(f, "note") || undefined, ...(switchNow ? { switchNow: true } : {}) }));
     if (ok) onDone();
   }
   if (!approved) return <p className="text-[15px] text-muted">Approve this vendor first. Only approved vendors can have a plan.</p>;
-  if (plans.length === 0) return <p className="text-[15px] text-muted">No active plans. Create one on the Subscription & points page.</p>;
+  if (plans.length === 0) return <p className="text-[15px] text-muted">No other active plans. Create one on the Subscription & plans page.</p>;
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <SelectField label="Plan" name="planId" errors={fieldErrors}>
+      <SelectField label="Plan" name="planId" defaultValue={plans.some((p) => p.id === requestedPlanId) ? requestedPlanId : undefined} errors={fieldErrors}>
         {plans.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.name}: {p.points} points, {p.validityDays} days, {formatRupees(p.pricePaise)}
+            {p.name}: {p.points} credits, {p.validityDays} days, {formatRupees(p.pricePaise)}
           </option>
         ))}
       </SelectField>
       <TextField label="Payment note (optional)" name="note" placeholder="e.g. Paid by UPI, ref 12345" errors={fieldErrors} />
       <FormError message={error} />
-      <FormActions busy={busy} onCancel={onDone} submitLabel="Add plan" />
+      <FormActions busy={busy} onCancel={onDone} submitLabel={switchNow ? "Switch plan" : "Add plan"} />
     </form>
   );
 }
@@ -452,7 +479,7 @@ function PointsForm({ vendorId, mode, balance, onDone }: { vendorId: string; mod
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <TextField
-        label={mode === "RECHARGE" ? "Points to add" : "Points (+ to add, − to remove)"}
+        label={mode === "RECHARGE" ? "Credits to add" : "Credits (+ to add, − to remove)"}
         name="change"
         type="number"
         inputMode="numeric"

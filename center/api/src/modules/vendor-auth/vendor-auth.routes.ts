@@ -178,7 +178,7 @@ vendorMeRouter.get("/home", async (_req, res) => {
     db.select({ source: vendors.source }).from(vendors).where(eq(vendors.id, me.id)),
     countActiveJobs(me.id),
     getSettings(),
-    // points spent on leads since the active plan started (lead charges are negative changes; no plan → 0)
+    // credits spent on leads since the active plan started (lead charges are negative changes; no plan → 0)
     db
       .select({ n: sql<number>`coalesce(-sum(${pointsLedger.change}), 0)::int` })
       .from(pointsLedger)

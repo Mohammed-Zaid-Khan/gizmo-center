@@ -44,7 +44,7 @@ type Candidate = Omit<VendorSuggestion, "eligible" | "blockers" | "reason">;
 /**
  * Default ranking (until the business picks one):
  * 1. can take it now and covers the area, 2. can take it but is outside their area, 3. blocked;
- * then fewest leads in the last 7 days (shares work fairly), then longest since their last lead, then most points.
+ * then fewest leads in the last 7 days (shares work fairly), then longest since their last lead, then most credits.
  */
 export function rankVendors(list: Candidate[], costPoints: number, areaName: string, amc = false): VendorSuggestion[] {
   const scored = list.map((v) => {
@@ -55,9 +55,9 @@ export function rankVendors(list: Candidate[], costPoints: number, areaName: str
     const reason = !v.hasActivePlan && !amc
       ? "No active plan: add a plan before transferring."
       : v.pointsBalance < costPoints
-        ? `Has ${v.pointsBalance} points, needs ${costPoints}. Recharge to transfer.`
+        ? `Has ${v.pointsBalance} credits, needs ${costPoints}. Recharge to transfer.`
         : v.hadThisLead
-          ? "Had this lead before. Transferring again takes points again."
+          ? "Had this lead before. Transferring again takes credits again."
         : !v.coversArea
           ? `Doesn't usually cover ${areaName}. ${v.leadsLast7Days} lead${v.leadsLast7Days === 1 ? "" : "s"} this week.`
           : `${v.leadsLast7Days} lead${v.leadsLast7Days === 1 ? "" : "s"} in the last 7 days.`;
@@ -127,7 +127,7 @@ export async function getSuggestions(leadId: string): Promise<LeadSuggestions> {
     .where(eq(inHouseTechnicians.isActive, true));
   const technicians: TechnicianSuggestion[] = techRows.sort((a, b) => a.jobsThatDay - b.jobsThatDay || a.name.localeCompare(b.name));
 
-  const cost = lead.lead.amcContractId ? 0 : lead.cost; // AMC visits cost no points (rule 21l)
+  const cost = lead.lead.amcContractId ? 0 : lead.cost; // AMC visits cost no credits (rule 21l)
   return { costPoints: cost, vendors: rankVendors(candidates, cost, lead.areaName, Boolean(lead.lead.amcContractId)), technicians };
 }
 
@@ -171,7 +171,7 @@ export async function transferLead(leadId: string, input: LeadTransferInput, sta
       throw conflict(`${vendor.businessName} doesn't usually cover ${area!.name}. Confirm they'll go there and add a note to transfer anyway.`);
     }
 
-    // AMC visits: GizmoCare pays the vendor a fee instead, so no plan or points are needed
+    // AMC visits: GizmoCare pays the vendor a fee instead, so no plan or credits are needed
     const isAmc = Boolean(lead.amcContractId);
     const cost = isAmc ? 0 : svc!.leadPointCost;
     let ledger: { balanceAfter: number } | null = null;
@@ -182,7 +182,7 @@ export async function transferLead(leadId: string, input: LeadTransferInput, sta
         // an ended plan stays ACTIVE until the expiry job runs, so check the date too
         .where(and(eq(vendorSubscriptions.vendorId, vendor.id), eq(vendorSubscriptions.status, "ACTIVE"), gt(vendorSubscriptions.endsAt, new Date())));
       if (!sub) throw conflict(`${vendor.businessName} has no active plan. Add a plan first.`);
-      // takes the points (locks the vendor; throws "Not enough points")
+      // takes the credits (locks the vendor; throws "Not enough credits")
       ledger = await changePoints(tx, {
         vendorId: vendor.id,
         change: -cost,

@@ -14,7 +14,7 @@ const PAGES = [
   { title: "Flags", href: "/flags", words: "problem customers reports" },
   { title: "Complaints", href: "/complaints", words: "customer complaints about vendors late overcharged quality" },
   { title: "Technicians", href: "/technicians", words: "in-house staff" },
-  { title: "Subscription & plans", href: "/plans", words: "plans points pricing lead cost" },
+  { title: "Subscription & plans", href: "/plans", words: "plans credits points pricing lead cost" },
   { title: "Settings", href: "/settings", words: "team timer account" },
 ];
 
