@@ -415,6 +415,7 @@ export const en = {
   },
   account: {
     title: "Profile",
+    subtitle: "Your business and settings",
     details: "Business details",
     settings: "Settings",
     business: "Business name",
