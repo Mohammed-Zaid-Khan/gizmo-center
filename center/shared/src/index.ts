@@ -1185,7 +1185,8 @@ export type VendorWallet = {
   lowPointsThreshold: number;
   /** GizmoCare's support number for "Call GizmoCare" (null until an admin sets it) */
   supportPhone: string | null;
-  activePlan: { name: string; points: number; startsAt: string; endsAt: string; daysLeft: number } | null;
+  /** points: what the plan itself gave; pointsUsed: spent on leads since it started (same number as Home). Total = used + balance. */
+  activePlan: { name: string; points: number; pointsUsed: number; startsAt: string; endsAt: string; daysLeft: number } | null;
   /** plans GizmoCare sells now (asked for in the app; the team adds it after payment) */
   plans: { id: string; name: string; pricePaise: number; points: number; validityDays: number }[];
   /** the plan this partner asked for, waiting for the team */

@@ -41,7 +41,7 @@ import { storage } from "../../lib/storage.js";
 import { audit } from "../../lib/audit.js";
 import { env, isProd } from "../../lib/env.js";
 import { AppError, badRequest, conflict, notFound, unauthorized } from "../../lib/errors.js";
-import { getBalance } from "../../lib/points.js";
+import { creditsUsedThisPlan, getBalance } from "../../lib/points.js";
 import { requireVendor, vendorTokenFrom } from "../../middleware/vendorAuth.js";
 import { validate } from "../../middleware/validate.js";
 import { checkOtp, issueOtp } from "./otp.service.js";
@@ -220,17 +220,7 @@ vendorMeRouter.get("/home", async (_req, res) => {
     db.select({ source: vendors.source }).from(vendors).where(eq(vendors.id, me.id)),
     countActiveJobs(me.id),
     getSettings(),
-    // credits spent on leads since the active plan started (lead charges are negative changes; no plan → 0)
-    db
-      .select({ n: sql<number>`coalesce(-sum(${pointsLedger.change}), 0)::int` })
-      .from(pointsLedger)
-      .where(
-        and(
-          eq(pointsLedger.vendorId, me.id),
-          eq(pointsLedger.reason, "LEAD_TRANSFER"),
-          sql`${pointsLedger.createdAt} >= (select ${vendorSubscriptions.startsAt} from ${vendorSubscriptions} where ${vendorSubscriptions.vendorId} = ${me.id} and ${vendorSubscriptions.status} = 'ACTIVE' limit 1)`,
-        ),
-      ),
+    creditsUsedThisPlan(db, me.id),
   ]);
   const { supportPhone } = settings;
   const home: VendorHome = {
@@ -238,7 +228,7 @@ vendorMeRouter.get("/home", async (_req, res) => {
     source: row[0]!.source,
     documents,
     pointsBalance: balance,
-    activePlan: plan[0] ? { name: plan[0].name, startsAt: plan[0].startsAt.toISOString(), endsAt: plan[0].endsAt.toISOString(), pointsUsed: Math.max(0, used[0]?.n ?? 0) } : null,
+    activePlan: plan[0] ? { name: plan[0].name, startsAt: plan[0].startsAt.toISOString(), endsAt: plan[0].endsAt.toISOString(), pointsUsed: used } : null,
     serviceNames: svc.map((s) => s.name),
     areaNames: ars.map((a) => a.name),
     activeJobs,

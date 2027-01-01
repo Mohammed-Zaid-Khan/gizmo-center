@@ -25,6 +25,24 @@ export async function getBalance(tx: Tx | typeof db, vendorId: string): Promise<
  * Throws "Not enough credits" if the balance would go below 0.
  * MUST be called inside db.transaction().
  */
+/**
+ * Credits spent on leads since the vendor's active plan started (0 without a plan).
+ * Home and the Credits screen both use this, so "used" and "left" always add up to the same total.
+ */
+export async function creditsUsedThisPlan(tx: Tx | typeof db, vendorId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: sql<number>`coalesce(-sum(${pointsLedger.change}), 0)::int` })
+    .from(pointsLedger)
+    .where(
+      and(
+        eq(pointsLedger.vendorId, vendorId),
+        eq(pointsLedger.reason, "LEAD_TRANSFER"),
+        sql`${pointsLedger.createdAt} >= (select ${vendorSubscriptions.startsAt} from ${vendorSubscriptions} where ${vendorSubscriptions.vendorId} = ${vendorId} and ${vendorSubscriptions.status} = 'ACTIVE' limit 1)`,
+      ),
+    );
+  return Math.max(0, row?.n ?? 0);
+}
+
 export async function changePoints(
   tx: Tx,
   input: {

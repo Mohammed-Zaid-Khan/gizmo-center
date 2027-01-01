@@ -360,6 +360,8 @@ export const en = {
     perLead: "Each job uses credits. Center takes them when it sends you a lead.",
     creditsChange: "{change} credits",
     entries: "{count} entries",
+    breakdown: "{plan} from the plan + {added} added − {used} used",
+    breakdownPlanOnly: "{plan} from the plan − {used} used",
     reason: {
       PLAN_PURCHASE: "Plan bought",
       RECHARGE: "Recharge",

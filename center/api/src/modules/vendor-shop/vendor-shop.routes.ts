@@ -24,7 +24,7 @@ import { leads, planRequests, plans, pointsLedger, services, vendorAlerts, vendo
 import { audit } from "../../lib/audit.js";
 import { AppError, forbidden, notFound } from "../../lib/errors.js";
 import { idParam, iso } from "../../lib/params.js";
-import { getBalance } from "../../lib/points.js";
+import { creditsUsedThisPlan, getBalance } from "../../lib/points.js";
 import { requireSomeChange } from "../../lib/checks.js";
 import { getSettings } from "../../lib/settings.js";
 import { requireVendor } from "../../middleware/vendorAuth.js";
@@ -36,11 +36,11 @@ import { notifyLive } from "../live/live.js";
 const DAY = 86_400_000;
 
 export async function getWallet(vendorId: string): Promise<VendorWallet> {
-  const [balance, settings, active, plansOnSale, ledger, money, planRequest] = await Promise.all([
+  const [balance, settings, active, plansOnSale, ledger, money, planRequest, used] = await Promise.all([
     getBalance(db, vendorId),
     getSettings(),
     db
-      .select({ name: plans.name, points: plans.points, startsAt: vendorSubscriptions.startsAt, endsAt: vendorSubscriptions.endsAt })
+      .select({ name: plans.name, points: vendorSubscriptions.pointsGranted, startsAt: vendorSubscriptions.startsAt, endsAt: vendorSubscriptions.endsAt })
       .from(vendorSubscriptions)
       .innerJoin(plans, eq(plans.id, vendorSubscriptions.planId))
       .where(and(eq(vendorSubscriptions.vendorId, vendorId), eq(vendorSubscriptions.status, "ACTIVE")))
@@ -60,6 +60,7 @@ export async function getWallet(vendorId: string): Promise<VendorWallet> {
       .limit(100),
     getVendorMoney(vendorId),
     getOpenPlanRequest(db, vendorId),
+    creditsUsedThisPlan(db, vendorId),
   ]);
   const plan = active[0];
   return {
@@ -67,7 +68,7 @@ export async function getWallet(vendorId: string): Promise<VendorWallet> {
     lowPointsThreshold: settings.lowPointsThreshold,
     supportPhone: settings.supportPhone || null,
     activePlan: plan
-      ? { name: plan.name, points: plan.points, startsAt: iso(plan.startsAt)!, endsAt: iso(plan.endsAt)!, daysLeft: Math.max(0, Math.ceil((plan.endsAt.getTime() - Date.now()) / DAY)) }
+      ? { name: plan.name, points: plan.points, pointsUsed: used, startsAt: iso(plan.startsAt)!, endsAt: iso(plan.endsAt)!, daysLeft: Math.max(0, Math.ceil((plan.endsAt.getTime() - Date.now()) / DAY)) }
       : null,
     plans: plansOnSale,
     planRequest,
