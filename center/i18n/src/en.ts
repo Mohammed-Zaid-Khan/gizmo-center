@@ -359,8 +359,7 @@ export const en = {
     callUs: "Call GizmoCare",
     perLead: "Each job uses credits. Center takes them when it sends you a lead.",
     creditsChange: "{change} credits",
-    showHistory: "Show {count} entries",
-    hideHistory: "Hide",
+    entries: "{count} entries",
     reason: {
       PLAN_PURCHASE: "Plan bought",
       RECHARGE: "Recharge",
